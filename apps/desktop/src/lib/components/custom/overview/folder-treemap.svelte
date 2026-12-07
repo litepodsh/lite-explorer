@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatSize } from "#lib/components/custom/preview/format.js";
-  import type { FolderUsageEntry } from "./types.js";
+  import type { TreemapEntry } from "./types.js";
   import { squarify, tileHeat } from "./treemap.js";
 
   let {
@@ -9,14 +9,15 @@
     restHasHidden,
     totalBytes,
     height = 320,
-    onOpen,
+    onEnter,
   }: {
-    entries: FolderUsageEntry[];
+    entries: TreemapEntry[];
     restBytes: number;
     restHasHidden: boolean;
     totalBytes: number;
     height?: number;
-    onOpen: (entry: FolderUsageEntry) => void;
+    /** Fired when a folder tile is clicked. File tiles are not clickable. */
+    onEnter: (entry: TreemapEntry) => void;
   } = $props();
 
   const REST_ID = "\u0000rest";
@@ -37,24 +38,54 @@
     return percent >= 10 ? `${Math.round(percent)}%` : `${percent.toFixed(1)}%`;
   }
 
-  function fill(entry: FolderUsageEntry | null, heat: number) {
-    if (!entry) return "var(--app-surface-raised)";
-    const tint = entry.is_hidden ? "var(--app-fg-muted)" : "var(--app-accent)";
+  function fill(entry: TreemapEntry, heat: number) {
+    const tint = entry.is_hidden
+      ? "var(--app-fg-muted)"
+      : entry.is_dir
+        ? "var(--app-accent)"
+        : "var(--app-warning)";
     return `color-mix(in oklch, ${tint} ${Math.round(18 + heat * 72)}%, var(--app-surface))`;
   }
 </script>
 
-<div class="treemap" style:height="{height}px" bind:clientWidth={width} role="group" aria-label="Folder sizes as tiles">
+<div
+  class="treemap"
+  style:height="{height}px"
+  bind:clientWidth={width}
+  role="group"
+  aria-label="Sizes as tiles">
   {#each tiles as tile (tile.item.id)}
     {@const entry = tile.item.entry}
-    {@const heat = entry ? tileHeat(entry.bytes, largest) : 0}
     {@const w = Math.max(0, tile.width - GAP)}
     {@const h = Math.max(0, tile.height - GAP)}
-    {@const label = entry?.name ?? `Other${restHasHidden ? ", including hidden" : ""}`}
-    {@const title = `${entry?.path ?? "Other files and folders"}\n${formatSize(tile.item.value)} · ${share(tile.item.value)}`}
-    {#if entry}
+    {@const showName = w > 54 && h > 30}
+    {@const showSize = showName && h > 46}
+    {@const showShare = showSize && h > 62 && w > 96}
+    {#if entry?.is_dir}
+      {@const heat = tileHeat(entry.bytes, largest)}
       <button
         type="button"
+        class="tile tile-folder"
+        class:tile-hot={heat > 0.55}
+        style:left="{tile.x}px"
+        style:top="{tile.y}px"
+        style:width="{w}px"
+        style:height="{h}px"
+        style:background={fill(entry, heat)}
+        title="{entry.path}&#10;{formatSize(entry.bytes)} · {share(entry.bytes)}&#10;Click to look inside"
+        aria-label="{entry.name}, {formatSize(entry.bytes)}. Look inside"
+        onclick={() => onEnter(entry)}>
+        {#if showName}
+          <span class="tile-name">{entry.name}</span>
+          {#if showSize}<span class="tile-size"
+              >{formatSize(entry.bytes)}{#if showShare}<i>{share(entry.bytes)}</i>{/if}</span
+            >{/if}
+        {/if}
+      </button>
+    {:else if entry}
+      {@const heat = tileHeat(entry.bytes, largest)}
+      <div
+        role="img"
         class="tile"
         class:tile-hot={heat > 0.55}
         style:left="{tile.x}px"
@@ -62,15 +93,17 @@
         style:width="{w}px"
         style:height="{h}px"
         style:background={fill(entry, heat)}
-        {title}
-        aria-label="{label}, {formatSize(tile.item.value)}"
-        onclick={() => onOpen(entry)}>
-        {#if w > 54 && h > 30}
-          <span class="tile-name">{label}</span>
-          {#if h > 46}<span class="tile-size">{formatSize(tile.item.value)}{#if h > 62 && w > 96}<i>{share(tile.item.value)}</i>{/if}</span>{/if}
+        title="{entry.path}&#10;{formatSize(entry.bytes)} · {share(entry.bytes)}"
+        aria-label="{entry.name}, {formatSize(entry.bytes)}">
+        {#if showName}
+          <span class="tile-name">{entry.name}</span>
+          {#if showSize}<span class="tile-size"
+              >{formatSize(entry.bytes)}{#if showShare}<i>{share(entry.bytes)}</i>{/if}</span
+            >{/if}
         {/if}
-      </button>
+      </div>
     {:else}
+      {@const label = `Other${restHasHidden ? ", including hidden" : ""}`}
       <div
         role="img"
         class="tile tile-rest"
@@ -78,12 +111,11 @@
         style:top="{tile.y}px"
         style:width="{w}px"
         style:height="{h}px"
-        style:background={fill(null, 0)}
-        {title}
+        title="Other files and folders&#10;{formatSize(tile.item.value)} · {share(tile.item.value)}"
         aria-label="{label}, {formatSize(tile.item.value)}">
-        {#if w > 54 && h > 30}
+        {#if showName}
           <span class="tile-name">{label}</span>
-          {#if h > 46}<span class="tile-size">{formatSize(tile.item.value)}</span>{/if}
+          {#if showSize}<span class="tile-size">{formatSize(tile.item.value)}</span>{/if}
         {/if}
       </div>
     {/if}
@@ -121,12 +153,16 @@
     color: var(--app-accent-fg);
   }
   .tile-rest {
+    background: var(--app-surface-raised);
     color: var(--app-fg-muted);
   }
-  button.tile:hover {
+  .tile-folder {
+    cursor: zoom-in;
+  }
+  .tile-folder:hover {
     filter: brightness(1.14);
   }
-  button.tile:focus-visible {
+  .tile-folder:focus-visible {
     outline: 2px solid var(--app-fg);
     outline-offset: -2px;
   }

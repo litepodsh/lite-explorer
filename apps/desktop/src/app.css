@@ -2906,6 +2906,57 @@ button.ov-row:focus-visible {
   outline: 2px solid var(--app-accent);
   outline-offset: 1px;
 }
+.ov-crumbs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+.ov-crumbs button {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-fg-muted);
+  font: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.ov-crumbs button:hover {
+  background: color-mix(in srgb, var(--app-fg) 6%, transparent);
+  color: var(--app-fg);
+}
+.ov-crumbs button[aria-current] {
+  flex-shrink: 0;
+  color: var(--app-fg);
+  font-weight: 560;
+}
+.ov-crumbs button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+.ov-map-empty {
+  display: flex;
+  height: 320px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  background: var(--app-well-fill);
+  box-shadow: var(--app-well);
+  color: var(--app-fg-muted);
+  font-size: 12px;
+}
 .overview-panel .ov-card .usage-bar-joined {
   background: var(--app-well-fill);
   box-shadow: var(--app-well);

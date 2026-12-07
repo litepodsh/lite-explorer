@@ -3,6 +3,7 @@ import {
   diskBreakdown,
   formatAge,
   isStale,
+  measuredEntries,
   STALE_AFTER_SECONDS,
   summarizeFolders,
   upsertEntry,
@@ -84,5 +85,36 @@ describe("upsertEntry", () => {
   test("replaces the older size and keeps the list sorted", () => {
     const next = upsertEntry([folder("Work", 500), folder("Code", 100)], folder("Code", 900));
     expect(next).toEqual([folder("Code", 900), folder("Work", 500)]);
+  });
+});
+
+describe("measuredEntries", () => {
+  test("names, flags and sorts measured children, keeping the latest size", () => {
+    const sizes = new Map([
+      ["/Users/me/a.mov", { path: "/Users/me/a.mov", size: 50, complete: true, is_dir: false }],
+      ["/Users/me/.cache", { path: "/Users/me/.cache", size: 80, complete: false, is_dir: true }],
+      ["/Users/me/Docs", { path: "/Users/me/Docs", size: 10, complete: true, is_dir: true }],
+    ]);
+    sizes.set("/Users/me/Docs", {
+      path: "/Users/me/Docs",
+      size: 120,
+      complete: true,
+      is_dir: true,
+    });
+    expect(measuredEntries(sizes)).toEqual([
+      { name: "Docs", path: "/Users/me/Docs", bytes: 120, is_hidden: false, is_dir: true },
+      { name: ".cache", path: "/Users/me/.cache", bytes: 80, is_hidden: true, is_dir: true },
+      { name: "a.mov", path: "/Users/me/a.mov", bytes: 50, is_hidden: false, is_dir: false },
+    ]);
+  });
+
+  test("handles Windows paths", () => {
+    const sizes = new Map([
+      [
+        "C:\\Users\\me\\Videos",
+        { path: "C:\\Users\\me\\Videos", size: 1, complete: true, is_dir: true },
+      ],
+    ]);
+    expect(measuredEntries(sizes)[0].name).toBe("Videos");
   });
 });

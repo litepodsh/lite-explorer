@@ -1,4 +1,5 @@
-import type { FolderUsageEntry } from "./types.js";
+import { baseName } from "#lib/file-ops/files.js";
+import type { FolderUsageEntry, TreemapEntry } from "./types.js";
 
 /** Entering the overview rescans the home folder once the last scan is this old. */
 export const STALE_AFTER_SECONDS = 30 * 60;
@@ -28,18 +29,18 @@ export function diskBreakdown(
   return { used, home, system: used - home, free };
 }
 
-export type FolderSummary = {
-  top: FolderUsageEntry[];
+export type FolderSummary<T extends FolderUsageEntry = FolderUsageEntry> = {
+  top: T[];
   restBytes: number;
   /** True when hidden folders were folded into the rest because they are not shown. */
   restHasHidden: boolean;
 };
 
-export function summarizeFolders(
-  entries: FolderUsageEntry[],
+export function summarizeFolders<T extends FolderUsageEntry>(
+  entries: T[],
   totalBytes: number,
   options: { limit?: number; showHidden: boolean },
-): FolderSummary {
+): FolderSummary<T> {
   const limit = options.limit ?? 6;
   const top = entries
     .filter((entry) => options.showHidden || !entry.is_hidden)
@@ -61,4 +62,23 @@ export function upsertEntry(
   return [...entries.filter((item) => item.path !== entry.path), entry].sort(
     (a, b) => b.bytes - a.bytes,
   );
+}
+
+/** One child measured by `scan_directory_sizes`. */
+export type MeasuredSize = { path: string; size: number; complete: boolean; is_dir: boolean };
+
+/** Turns streamed sizes into treemap entries, biggest first. Later updates replace earlier ones. */
+export function measuredEntries(sizes: Map<string, MeasuredSize>): TreemapEntry[] {
+  return [...sizes.values()]
+    .map((item) => {
+      const name = baseName(item.path);
+      return {
+        name,
+        path: item.path,
+        bytes: item.size,
+        is_hidden: name.startsWith("."),
+        is_dir: item.is_dir,
+      };
+    })
+    .sort((a, b) => b.bytes - a.bytes);
 }

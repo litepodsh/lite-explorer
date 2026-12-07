@@ -74,6 +74,8 @@ pub struct MeasuredSize {
     path: String,
     size: u64,
     complete: bool,
+    /// Whether the child is a real folder (links are never followed, so they count as files).
+    is_dir: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -161,16 +163,17 @@ pub fn scan_directory_sizes(
             let read = fs::read_dir(root).map_err(|e| e.to_string())?;
             // Drain the folder up front so a listing error still aborts the scan,
             // then measure the children across a small worker pool.
-            let mut children: Vec<(PathBuf, String)> = Vec::new();
+            let mut children: Vec<(PathBuf, String, bool)> = Vec::new();
             for child in read {
                 let child = child.map_err(|e| e.to_string())?;
                 let child_path = child.path();
                 let name = child_path.to_string_lossy().into_owned();
-                children.push((child_path, name));
+                let is_dir = child.file_type().is_ok_and(|kind| kind.is_dir());
+                children.push((child_path, name, is_dir));
             }
             let workers = size_scan_worker_count(children.len());
             if workers > 0 {
-                let (jobs_tx, jobs_rx) = mpsc::channel::<(PathBuf, String)>();
+                let (jobs_tx, jobs_rx) = mpsc::channel::<(PathBuf, String, bool)>();
                 let jobs_rx = Arc::new(Mutex::new(jobs_rx));
                 thread::scope(|scope| {
                     for _ in 0..workers {
@@ -180,7 +183,9 @@ pub fn scan_directory_sizes(
                         scope.spawn(move || {
                             let mut batch: Vec<MeasuredSize> = Vec::new();
                             let mut last = Instant::now();
-                            while let Ok((child_path, name)) = jobs_rx.lock().unwrap().recv() {
+                            while let Ok((child_path, name, is_dir)) =
+                                jobs_rx.lock().unwrap().recv()
+                            {
                                 if cancelled.load(Ordering::Relaxed) {
                                     break;
                                 }
@@ -191,6 +196,7 @@ pub fn scan_directory_sizes(
                                                 path: name.clone(),
                                                 size,
                                                 complete: false,
+                                                is_dir,
                                             });
                                             if on_progress
                                                 .send(DirectorySizeProgress {
@@ -209,6 +215,7 @@ pub fn scan_directory_sizes(
                                     path: name,
                                     size,
                                     complete,
+                                    is_dir,
                                 });
                                 if batch.len() >= DIRECTORY_SIZE_BATCH
                                     || last.elapsed() >= DIRECTORY_SIZE_SCAN_INTERVAL

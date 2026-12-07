@@ -27,6 +27,9 @@ export type FolderUsageEntry = {
   is_hidden: boolean;
 };
 
+/** A tile in the treemap: a home subfolder, or any child of a folder you stepped into. */
+export type TreemapEntry = FolderUsageEntry & { is_dir: boolean };
+
 export type FolderUsage = {
   root: string;
   total_bytes: number;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import FolderIcon from "@lucide/svelte/icons/folder";
   import HouseIcon from "@lucide/svelte/icons/house";
@@ -10,8 +11,9 @@
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import { formatSize } from "#lib/components/custom/preview/format.js";
   import { UsageBar } from "#lib/components/custom/usage-bar/index.js";
+  import { FolderDrill } from "./folder-drill.svelte.js";
   import FolderTreemap from "./folder-treemap.svelte";
-  import type { FolderUsage, FolderUsageEntry } from "./types.js";
+  import type { FolderUsage, FolderUsageEntry, TreemapEntry } from "./types.js";
   import { formatAge, summarizeFolders } from "./usage.js";
 
   let {
@@ -46,9 +48,26 @@
   const TREEMAP_LIMIT = 40;
   type View = "list" | "map";
   let view = $state<View>(readView());
-  const mapSummary = $derived(
-    view === "map" ? summarizeFolders(usage?.entries ?? [], totalBytes, { showHidden, limit: TREEMAP_LIMIT }) : null,
+  const drill = new FolderDrill();
+  $effect(() => () => drill.dispose());
+
+  // The home scan only lists folders; loose files there are part of "Other".
+  const homeTiles = $derived<TreemapEntry[]>((usage?.entries ?? []).map((entry) => ({ ...entry, is_dir: true })));
+  const levelTotal = $derived(
+    drill.path ? drill.entries.reduce((sum, entry) => sum + entry.bytes, 0) : totalBytes,
   );
+  const mapSummary = $derived(
+    view === "map"
+      ? summarizeFolders(drill.path ? drill.entries : homeTiles, levelTotal, { showHidden, limit: TREEMAP_LIMIT })
+      : null,
+  );
+
+  function openCurrent() {
+    const path = drill.path;
+    if (!path) return;
+    const name = baseName(path);
+    onOpen({ name, path, bytes: levelTotal, is_hidden: name.startsWith(".") });
+  }
 
   function readView(): View {
     try {
@@ -110,14 +129,63 @@
     {#if error}
       <p class="ov-row text-xs text-[var(--app-danger)]">{error}</p>
     {/if}
-    {#if hasData && mapSummary}
-      <div class="ov-section">
-        <FolderTreemap
-          entries={mapSummary.top}
-          restBytes={mapSummary.restBytes}
-          restHasHidden={mapSummary.restHasHidden}
-          {totalBytes}
-          {onOpen} />
+    {#if mapSummary && (hasData || drill.path)}
+      <div class="ov-section grid gap-3">
+        <div class="flex min-h-7 items-center gap-2">
+          <nav class="ov-crumbs" aria-label="Folder path">
+            <button
+              type="button"
+              aria-current={drill.path ? undefined : "location"}
+              onclick={() => drill.goTo(0)}><HouseIcon class="size-3.5" />{rootName || "Home"}</button>
+            {#each drill.trail as path, index (path)}
+              <ChevronRightIcon class="size-3 shrink-0 text-[var(--app-fg-faint)]" />
+              <button
+                type="button"
+                title={path}
+                aria-current={index === drill.trail.length - 1 ? "location" : undefined}
+                onclick={() => drill.goTo(index + 1)}>{baseName(path)}</button>
+            {/each}
+          </nav>
+          <div class="ov-num ml-auto flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-[var(--app-fg-muted)]">
+            {#if drill.path}
+              {#if drill.scanning}
+                <LoaderCircleIcon class="size-3.5 animate-spin text-[var(--app-accent)] motion-reduce:animate-none" />
+                <span>Measuring… {formatSize(levelTotal)}</span>
+              {:else}
+                <span>{formatSize(levelTotal)}</span>
+                <button
+                  class="ov-btn ov-btn-icon"
+                  aria-label="Measure this folder again"
+                  title="Measure again"
+                  onclick={() => drill.refresh()}><RefreshCwIcon class="size-3.5" /></button>
+              {/if}
+              <button class="ov-btn" onclick={openCurrent}><FolderIcon />Open</button>
+            {:else}
+              <span>Click a folder to look inside</span>
+            {/if}
+          </div>
+        </div>
+        {#if drill.error}
+          <p class="text-xs text-[var(--app-danger)]">Couldn’t measure this folder: {drill.error}</p>
+        {:else if drill.path && mapSummary.top.length === 0 && mapSummary.restBytes === 0}
+          <div class="ov-map-empty">
+            {#if drill.scanning}
+              <LoaderCircleIcon class="size-5 animate-spin text-[var(--app-accent)] motion-reduce:animate-none" />
+              <span>Measuring {baseName(drill.path)}…</span>
+            {:else}
+              <span>Nothing here takes up space.</span>
+            {/if}
+          </div>
+        {:else}
+          {#key drill.path}
+            <FolderTreemap
+              entries={mapSummary.top}
+              restBytes={mapSummary.restBytes}
+              restHasHidden={mapSummary.restHasHidden}
+              totalBytes={levelTotal}
+              onEnter={(entry) => drill.enter(entry.path)} />
+          {/key}
+        {/if}
       </div>
     {:else if hasData}
       {#each summary.top as entry, index (entry.path)}
