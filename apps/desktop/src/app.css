@@ -2873,6 +2873,39 @@ button.ov-row:focus-visible {
   padding: 0;
   color: var(--app-fg-muted);
 }
+.ov-view-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--app-well-fill);
+  box-shadow: var(--app-well);
+}
+.ov-view-toggle button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-fg-muted);
+  transition:
+    background-color 160ms cubic-bezier(0.32, 0.72, 0, 1),
+    color 160ms ease;
+}
+.ov-view-toggle button:hover {
+  color: var(--app-fg);
+}
+.ov-view-toggle button[aria-checked="true"] {
+  background: var(--app-raise-fill);
+  box-shadow: var(--app-raise);
+  color: var(--app-fg);
+}
+.ov-view-toggle button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
 .overview-panel .ov-card .usage-bar-joined {
   background: var(--app-well-fill);
   box-shadow: var(--app-well);

@@ -2,12 +2,15 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import FolderIcon from "@lucide/svelte/icons/folder";
   import HouseIcon from "@lucide/svelte/icons/house";
+  import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
+  import ListIcon from "@lucide/svelte/icons/list";
   import { flip } from "svelte/animate";
   import { baseName } from "#lib/file-ops/files.js";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import { formatSize } from "#lib/components/custom/preview/format.js";
   import { UsageBar } from "#lib/components/custom/usage-bar/index.js";
+  import FolderTreemap from "./folder-treemap.svelte";
   import type { FolderUsage, FolderUsageEntry } from "./types.js";
   import { formatAge, summarizeFolders } from "./usage.js";
 
@@ -38,6 +41,31 @@
   const totalBytes = $derived(usage ? Math.max(usage.total_bytes, scanning && usage.scanned_at === null ? scannedBytes : 0) : 0);
   const summary = $derived(summarizeFolders(usage?.entries ?? [], totalBytes, { showHidden }));
   const largest = $derived(summary.top[0]?.bytes ?? 0);
+
+  const VIEW_KEY = "overview.folderView";
+  const TREEMAP_LIMIT = 40;
+  type View = "list" | "map";
+  let view = $state<View>(readView());
+  const mapSummary = $derived(
+    view === "map" ? summarizeFolders(usage?.entries ?? [], totalBytes, { showHidden, limit: TREEMAP_LIMIT }) : null,
+  );
+
+  function readView(): View {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "map" ? "map" : "list";
+    } catch {
+      return "list";
+    }
+  }
+
+  function setView(next: View) {
+    view = next;
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Storage can be unavailable; the choice just won't stick.
+    }
+  }
 </script>
 
 <article class="ov-card">
@@ -53,6 +81,22 @@
         <span title={currentFolder ?? undefined}>Refreshing… {formatSize(scannedBytes)}</span>
       {:else}
         {#if usage?.scanned_at}<span>Updated {formatAge(usage.scanned_at, nowSeconds)}</span>{/if}
+      {/if}
+      <div class="ov-view-toggle" role="radiogroup" aria-label="Folder view">
+        <button
+          role="radio"
+          aria-checked={view === "list"}
+          aria-label="Show as a list"
+          title="List"
+          onclick={() => setView("list")}><ListIcon class="size-3.5" /></button>
+        <button
+          role="radio"
+          aria-checked={view === "map"}
+          aria-label="Show as a map of tiles"
+          title="Map"
+          onclick={() => setView("map")}><LayoutGridIcon class="size-3.5" /></button>
+      </div>
+      {#if !scanning}
         <button
           class="ov-btn ov-btn-icon"
           aria-label="Refresh folder sizes"
@@ -66,7 +110,16 @@
     {#if error}
       <p class="ov-row text-xs text-[var(--app-danger)]">{error}</p>
     {/if}
-    {#if hasData}
+    {#if hasData && mapSummary}
+      <div class="ov-section">
+        <FolderTreemap
+          entries={mapSummary.top}
+          restBytes={mapSummary.restBytes}
+          restHasHidden={mapSummary.restHasHidden}
+          {totalBytes}
+          {onOpen} />
+      </div>
+    {:else if hasData}
       {#each summary.top as entry, index (entry.path)}
         <button
           animate:flip={{ duration: 320 }}

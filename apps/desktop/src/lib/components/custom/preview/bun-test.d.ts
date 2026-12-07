@@ -12,6 +12,8 @@ type Matcher<T> = {
   toBeNull(): void;
   toBeGreaterThan(expected: number): void;
   toBeGreaterThanOrEqual(expected: number): void;
+  toBeLessThanOrEqual(expected: number): void;
+  toBeCloseTo(expected: number, digits?: number): void;
   toHaveLength(expected: number): void;
   toContain(expected: unknown): void;
   toMatch(expected: string | RegExp): void;
