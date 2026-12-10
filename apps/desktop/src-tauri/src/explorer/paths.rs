@@ -150,9 +150,6 @@ pub fn system_locations() -> Vec<Location> {
                     kind: "hfs-volume".into(),
                 }),
         );
-        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            locations.extend(macos_cloud_locations(&home));
-        }
         locations
     }
 }
@@ -171,35 +168,40 @@ pub fn macos_cloud_locations(home: &Path) -> Vec<Location> {
         });
     }
 
-    let cloud_storage = home.join("Library/CloudStorage");
-    let google_drives: Vec<_> = fs::read_dir(cloud_storage)
+    let mut cloud_folders: Vec<_> = fs::read_dir(home.join("Library/CloudStorage"))
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter(|entry| {
-            entry.file_type().is_ok_and(|kind| kind.is_dir())
-                && entry
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with("GoogleDrive-")
-        })
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .collect();
-    let multiple_accounts = google_drives.len() > 1;
-    for drive in google_drives {
-        let suffix = drive
-            .file_name()
-            .to_string_lossy()
-            .trim_start_matches("GoogleDrive-")
-            .to_string();
-        locations.push(Location {
-            name: if multiple_accounts && !suffix.is_empty() {
-                format!("Google Drive ({suffix})")
-            } else {
-                "Google Drive".into()
-            },
-            path: drive.path().to_string_lossy().into_owned(),
-            kind: "cloud".into(),
-        });
+    cloud_folders.sort_unstable_by_key(|entry| entry.file_name());
+
+    for (label, prefix, suffix) in [
+        ("Google Drive", "GoogleDrive-", ""),
+        // Proton's active domain ends in `-folder`. Copies kept after sign-out end in a timestamp.
+        ("Proton Drive", "ProtonDrive-", "-folder"),
+    ] {
+        let drives: Vec<_> = cloud_folders
+            .iter()
+            .filter_map(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                let account = name.strip_prefix(prefix)?.strip_suffix(suffix)?;
+                Some((entry.path(), account.to_owned()))
+            })
+            .collect();
+        let multiple_accounts = drives.len() > 1;
+        for (path, account) in drives {
+            locations.push(Location {
+                name: if multiple_accounts && !account.is_empty() {
+                    format!("{label} ({account})")
+                } else {
+                    label.into()
+                },
+                path: path.to_string_lossy().into_owned(),
+                kind: "cloud".into(),
+            });
+        }
     }
     locations
 }
@@ -266,6 +268,15 @@ pub async fn locations(
                     .collect()
             })
             .map_err(|error| error.to_string())?;
+    #[cfg(target_os = "macos")]
+    if let Some(home) = home_dir() {
+        // File Provider domains can change without a corresponding volume mount.
+        locations.extend(
+            tauri::async_runtime::spawn_blocking(move || macos_cloud_locations(&home))
+                .await
+                .map_err(|error| error.to_string())?,
+        );
+    }
     locations.extend(
         remote::remote_locations(&database.0)
             .await
@@ -347,14 +358,20 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn detects_installed_icloud_and_google_drive_locations() {
+    fn detects_installed_cloud_locations() {
         let home = std::env::temp_dir().join(format!("liteexplorer-cloud-{}", nanos()));
+        let cloud = home.join("Library/CloudStorage");
+        let proton = cloud.join("ProtonDrive-one@example.test-folder");
         fs::create_dir_all(home.join("Library/Mobile Documents/com~apple~CloudDocs")).unwrap();
-        fs::create_dir_all(home.join("Library/CloudStorage/GoogleDrive-work")).unwrap();
-        fs::create_dir_all(home.join("Library/CloudStorage/GoogleDrive-personal")).unwrap();
+        fs::create_dir_all(cloud.join("GoogleDrive-work")).unwrap();
+        fs::create_dir_all(cloud.join("GoogleDrive-personal")).unwrap();
+        fs::create_dir_all(&proton).unwrap();
+        fs::create_dir_all(cloud.join("ProtonDrive-old@example.test (22-04-2024 13:57)")).unwrap();
+        fs::write(cloud.join("ProtonDrive-file@example.test-folder"), "").unwrap();
 
         let locations = macos_cloud_locations(&home);
 
+        assert_eq!(locations.len(), 4);
         assert!(locations
             .iter()
             .any(|location| location.name == "iCloud Drive"));
@@ -364,6 +381,11 @@ mod tests {
         assert!(locations
             .iter()
             .any(|location| location.name == "Google Drive (personal)"));
+        assert!(locations.iter().any(|location| {
+            location.name == "Proton Drive"
+                && location.path == proton.to_string_lossy()
+                && location.kind == "cloud"
+        }));
         fs::remove_dir_all(home).unwrap();
     }
 }

@@ -310,15 +310,13 @@
 </script>
 
 <Sidebar.Root bind:ref {collapsible} {...restProps}>
-  {#if brand}
-    <Sidebar.Header class="titlebar-spacer sidebar-brand p-0" data-tauri-drag-region>
+  <Sidebar.Header class="titlebar-spacer p-0 {brand ? 'sidebar-brand' : ''}" data-tauri-drag-region="deep">
+    {#if brand}
       <img src="/app-icon.png" alt="" width="18" height="18" />
       <span>Lite Explorer</span>
       <button aria-label="Toggle sidebar" title="Toggle sidebar" onclick={onToggle}><PanelLeftIcon /></button>
-    </Sidebar.Header>
-  {:else}
-    <Sidebar.Header class="titlebar-spacer p-0" data-tauri-drag-region ondblclick={onToggle} />
-  {/if}
+    {/if}
+  </Sidebar.Header>
   <Sidebar.Content class="finder-sidebar p-0">
     <nav class="finder-sources" aria-label="Finder sidebar" data-key-scope="sidebar" bind:this={sourcesNav} onfocusin={handleFocusIn}>
       <div class="quick-places">
@@ -499,7 +497,7 @@
             title={location.path}
             class:active={sameLocation(selected, location)}
             onclick={() => onOpen?.(location)}
-            >{#if location.kind === "home"}<HouseIcon />{:else}<HardDriveIcon />{/if}<span>{location.name}</span></button>
+            >{#if location.kind === "home"}<HouseIcon />{:else if location.kind === "cloud"}<CloudIcon />{:else}<HardDriveIcon />{/if}<span>{location.name}</span></button>
         {/if}
       {/each}
         </div>

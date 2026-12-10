@@ -329,7 +329,12 @@
   }
 
   /* Keyboard focus that is not selected (moved with Ctrl/Cmd + arrows). */
-  .file-row[data-focused]:not([data-selected]),
+  .file-row[data-focused]:not([data-selected]) {
+    border-radius: calc(var(--app-radius) - 5px);
+    outline: 1px solid color-mix(in srgb, var(--app-accent) 60%, transparent);
+    outline-offset: -1px;
+  }
+
   .file-tile[data-focused]:not([data-selected]) {
     border-radius: calc(var(--app-radius) - 5px);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-accent) 60%, transparent);
@@ -353,12 +358,12 @@
   }
 
   /* Like Explorer, the selection turns gray while its pane is not the active one. */
-  :global(.file-pane:not(.active)) .file-row[data-selected],
-  :global(.file-pane:not(.active)) .file-tile[data-selected] {
-    background: var(--app-surface-raised);
+  :global(.file-pane:not(.active)) .file-row[data-selected] {
+    background: color-mix(in srgb, var(--app-fg) 12%, transparent);
   }
 
   :global(.file-pane:not(.active)) .file-tile[data-selected] {
+    background: var(--app-surface-raised);
     box-shadow: inset 0 0 0 1px var(--app-border-strong);
   }
 

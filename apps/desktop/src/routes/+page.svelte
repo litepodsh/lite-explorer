@@ -622,19 +622,20 @@
     window.addEventListener("pointermove", trackSwipePointer);
     window.addEventListener("scroll", trackHorizontalScroll, true);
     window.addEventListener("resize", trackHorizontalScroll);
-    // Drives mounted or ejected while the app is open (a DMG, a USB stick) reach the sidebar here.
-    const volumeKey = (list: Location[]) =>
-      list.filter(isVolumeLocation).map(({ path }) => path).sort().join("\n");
-    const refreshVolumes = () => {
+    // Volume mounts and File Provider account changes reach the sidebar here.
+    const systemLocationKey = (list: Location[]) =>
+      list.filter((location) => isVolumeLocation(location) || location.kind === "cloud")
+        .map(({ path }) => path).sort().join("\n");
+    const refreshSystemLocations = () => {
       if (document.visibilityState !== "visible") return;
       void invoke<Location[]>("refresh_locations")
         .then((fresh) => {
-          if (volumeKey(fresh) !== volumeKey(locations)) locations = fresh;
+          if (systemLocationKey(fresh) !== systemLocationKey(locations)) locations = fresh;
         })
         .catch(() => {});
     };
-    const volumePoll = setInterval(refreshVolumes, 3000);
-    window.addEventListener("focus", refreshVolumes);
+    const locationPoll = setInterval(refreshSystemLocations, 3000);
+    window.addEventListener("focus", refreshSystemLocations);
     const unlisteners = [
       listen<TransferEventPayload>("transfer-progress", ({ payload }) => {
         const previousProgress = fileDownloads.jobs[payload.id];
@@ -729,8 +730,8 @@
       window.removeEventListener("pointermove", trackSwipePointer);
       window.removeEventListener("scroll", trackHorizontalScroll, true);
       window.removeEventListener("resize", trackHorizontalScroll);
-      clearInterval(volumePoll);
-      window.removeEventListener("focus", refreshVolumes);
+      clearInterval(locationPoll);
+      window.removeEventListener("focus", refreshSystemLocations);
       activity.publish = () => {};
       fileDownloads.jobs = {};
       stopUpdates();
