@@ -160,7 +160,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential nasm curl file patchelf \
+            build-essential nasm curl file patchelf xdg-utils \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
 
       # NASM builds the assembly of rav1d (AVIF decoding) on every x86_64 target, and aws-lc on
