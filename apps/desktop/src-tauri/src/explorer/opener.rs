@@ -361,7 +361,7 @@ fn shell_open(path: &Path) -> Result<(), String> {
         // The shell needs COM on the calling thread; DDE-based apps need it single-threaded.
         let com = CoInitializeEx(
             std::ptr::null(),
-            COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE,
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
         );
         let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
