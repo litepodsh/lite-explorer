@@ -3,6 +3,8 @@ export type HtmlSafety = {
   reasons: string[];
 };
 
+export const EXTERNAL_RESOURCES = "Loads external resources";
+
 const EMBEDDED_TAGS = new Set(["iframe", "object", "embed", "frame", "frameset"]);
 
 const EXTERNAL_ATTRIBUTES = [
@@ -14,11 +16,14 @@ const EXTERNAL_ATTRIBUTES = [
   "background",
   "cite",
   "codebase",
+  "srcset",
 ];
 
 const TAG_PATTERN = /<([a-zA-Z][\w-]*)\b([^>]*)>/g;
 const ATTRIBUTE_PATTERN = /(?:^|\s)([a-zA-Z_:][\w:.-]*)(\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]*)))?/gi;
 const EXTERNAL_VALUE_PATTERN = /^(https?:|\/\/)/i;
+/** `url(https://…)` or `@import "https://…"` in inline CSS. */
+const EXTERNAL_CSS_PATTERN = /(?:url\(\s*|@import\s+)['"]?(?:https?:)?\/\//i;
 
 function attributeValue(match: RegExpExecArray): string {
   return match[4] ?? match[5] ?? match[6] ?? "";
@@ -28,6 +33,7 @@ export function analyzeHtmlSafety(html: string): HtmlSafety {
   const reasons: string[] = [];
 
   if (/<script\b/i.test(html)) reasons.push("Runs JavaScript");
+  if (EXTERNAL_CSS_PATTERN.test(html)) reasons.push(EXTERNAL_RESOURCES);
 
   TAG_PATTERN.lastIndex = 0;
   let tag: RegExpExecArray | null;
@@ -54,7 +60,7 @@ export function analyzeHtmlSafety(html: string): HtmlSafety {
         if (!reasons.includes("javascript: URLs")) reasons.push("javascript: URLs");
       }
       if (EXTERNAL_ATTRIBUTES.includes(name) && EXTERNAL_VALUE_PATTERN.test(value.trim())) {
-        if (!reasons.includes("Loads external resources")) reasons.push("Loads external resources");
+        if (!reasons.includes(EXTERNAL_RESOURCES)) reasons.push(EXTERNAL_RESOURCES);
       }
     }
   }
@@ -63,4 +69,19 @@ export function analyzeHtmlSafety(html: string): HtmlSafety {
     level: reasons.length === 0 ? "safe" : "caution",
     reasons,
   };
+}
+
+/** Attributes that make the page fetch something as it renders (links are not fetched). */
+const LOADING_ATTRIBUTES = /\s(?:src|srcset|poster|background|data)\s*=\s*['"]?\s*(?:https?:)?\/\//i;
+const STYLESHEET_LINK = /<link\b[^>]*\shref\s*=\s*['"]?\s*(?:https?:)?\/\//i;
+
+/** Whether rendering `html` would fetch remote images, styles, fonts or media. */
+export function loadsRemoteResources(html: string): boolean {
+  if (EXTERNAL_CSS_PATTERN.test(html) || STYLESHEET_LINK.test(html)) return true;
+  TAG_PATTERN.lastIndex = 0;
+  let tag: RegExpExecArray | null;
+  while ((tag = TAG_PATTERN.exec(html)) !== null) {
+    if (LOADING_ATTRIBUTES.test(" " + tag[2])) return true;
+  }
+  return false;
 }

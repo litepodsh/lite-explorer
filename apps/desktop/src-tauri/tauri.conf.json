@@ -76,7 +76,9 @@
           "blob:"
         ],
         "frame-src": [
-          "'self'"
+          "'self'",
+          "htmlpreview:",
+          "http://htmlpreview.localhost"
         ],
         "object-src": [
           "'none'"
@@ -140,7 +142,9 @@
           "blob:"
         ],
         "frame-src": [
-          "'self'"
+          "'self'",
+          "htmlpreview:",
+          "http://htmlpreview.localhost"
         ],
         "object-src": [
           "'none'"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { analyzeHtmlSafety } from "./html-safety.js";
+import { analyzeHtmlSafety, loadsRemoteResources } from "./html-safety.js";
 
 describe("analyzeHtmlSafety", () => {
   test("marks static markup with inline CSS as safe", () => {
@@ -43,5 +43,26 @@ describe("analyzeHtmlSafety", () => {
   test("collects multiple reasons", () => {
     const result = analyzeHtmlSafety(`<script>1</script><a href="https://x.com">y</a>`);
     expect(result.reasons).toEqual(["Runs JavaScript", "Loads external resources"]);
+  });
+});
+
+describe("loadsRemoteResources", () => {
+  test("detects remote images, stylesheets and CSS urls", () => {
+    expect(loadsRemoteResources(`<img src="https://example.com/a.png">`)).toBe(true);
+    expect(loadsRemoteResources(`<img srcset="//cdn.example.com/a.png 2x">`)).toBe(true);
+    expect(loadsRemoteResources(`<link rel="stylesheet" href="https://cdn.example.com/a.css">`)).toBe(true);
+    expect(loadsRemoteResources(`<div style="background:url('https://x.com/b.jpg')"></div>`)).toBe(true);
+    expect(loadsRemoteResources(`<style>@import "https://fonts.example.com/css";</style>`)).toBe(true);
+  });
+
+  test("ignores links and local assets", () => {
+    expect(loadsRemoteResources(`<a href="https://example.com">site</a>`)).toBe(false);
+    expect(loadsRemoteResources(`<img src="img/logo.png"><link rel="stylesheet" href="style.css">`)).toBe(false);
+  });
+
+  test("CSS urls count as external resources for the safety badge", () => {
+    expect(analyzeHtmlSafety(`<style>body{background:url(https://x.com/a.png)}</style>`).reasons).toEqual([
+      "Loads external resources",
+    ]);
   });
 });

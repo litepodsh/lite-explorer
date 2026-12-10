@@ -184,7 +184,7 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
 }
 
 /// Percent-decodes a URL path segment run, leaving other bytes untouched.
-fn decode_percent(value: &str) -> String {
+pub(super) fn decode_percent(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -337,7 +337,7 @@ fn resolve_range(header: Option<&str>, size: u64) -> Option<ResolvedRange> {
     }
 }
 
-async fn read_local(path: &PathBuf, range: Option<String>) -> Response<Vec<u8>> {
+pub(super) async fn read_local(path: &PathBuf, range: Option<String>) -> Response<Vec<u8>> {
     let size = match tokio::fs::metadata(path).await {
         Ok(metadata) => metadata.len(),
         Err(_) => return error_response(StatusCode::NOT_FOUND, "File not found"),
@@ -463,7 +463,7 @@ fn range_not_satisfiable(size: u64) -> Response<Vec<u8>> {
     .unwrap()
 }
 
-fn error_response(status: StatusCode, message: &str) -> Response<Vec<u8>> {
+pub(super) fn error_response(status: StatusCode, message: &str) -> Response<Vec<u8>> {
     cors(Response::builder().status(status))
         .body(message.as_bytes().to_vec())
         .unwrap()

@@ -31,7 +31,7 @@ pub fn run() {
     app::analytics::install_panic_context();
     app::analytics::init_tracing();
     app::analytics::capture_first_run(analytics.prefs().welcome_seen);
-    let builder = media::register(tauri::Builder::default())
+    let builder = media::html_preview::register(media::register(tauri::Builder::default()))
         .plugin(tauri_plugin_sentry::init(&sentry_client))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -57,6 +57,7 @@ pub fn run() {
             app.manage(analytics);
             app::analytics::track_launch(app.handle());
             app.manage(media::MediaRegistry::default());
+            app.manage(media::html_preview::HtmlPreviews::default());
             app.manage(media::viewer::ViewerTarget::default());
             app.manage(search::ContentCache::default());
             let database = tauri::async_runtime::block_on(open_database(app.handle()))?;
@@ -186,6 +187,7 @@ pub fn run() {
             app::quicklook::quick_look_update,
             app::quicklook::quick_look_close,
             media::media_url,
+            media::html_preview::html_preview_url,
             media::thumbnails::image_thumbnails,
             media::thumbnails::cancel_thumbnails,
             media::viewer::open_viewer,

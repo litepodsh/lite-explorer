@@ -61,7 +61,8 @@
   import ArchiveView from "#lib/archive/archive-view.svelte";
   import { fontSizeForShortcut, lineHeightFor, parseFontSize } from "./font-size.js";
   import { isCsvName, isDataName, isHtmlName, isMarkdownName, isMediaKind, languageFor } from "./languages.js";
-  import { analyzeHtmlSafety } from "./html-safety.js";
+  import { analyzeHtmlSafety, loadsRemoteResources } from "./html-safety.js";
+  import { htmlTrust, parentFolder, trustHtmlFile, trustHtmlFolder, untrustHtml } from "./html-trust.js";
   import { formatHtml } from "./format-html.js";
   import type { FilePreview } from "./types.js";
   import { fetchDefaultApp, type OpenWithApp } from "#lib/file-ops/open.js";
@@ -91,6 +92,8 @@
   let markdownFailed = $state(false);
   let fontSize = $state(parseFontSize(localStorage.getItem(FONT_SIZE_KEY)));
   let htmlZoom = $state(1);
+  /** Bumped when the trusted list changes, so the trust of the current file is read again. */
+  let trustVersion = $state(0);
   let contentRoot = $state<HTMLElement | null>(null);
   let codeView = $state<ReturnType<typeof CodeView> | null>(null);
   let PdfView = $state<PdfViewComponent | null>(null);
@@ -126,6 +129,24 @@
   const htmlSafety = $derived(
     previewIsHtml && preview?.content ? analyzeHtmlSafety(preview.content) : null,
   );
+  const htmlTrusted = $derived.by(() => {
+    void trustVersion;
+    return previewIsHtml && previewPath ? htmlTrust(previewPath) : null;
+  });
+  const htmlLoadsRemote = $derived(
+    previewIsHtml && preview?.content ? loadsRemoteResources(preview.content) : false,
+  );
+
+  function trustHtml(scope: "file" | "folder") {
+    if (scope === "file") trustHtmlFile(previewPath);
+    else trustHtmlFolder(parentFolder(previewPath));
+    trustVersion++;
+  }
+
+  function stopTrustingHtml() {
+    untrustHtml(previewPath);
+    trustVersion++;
+  }
 
   $effect(() => {
     const source = preview?.content;
@@ -433,6 +454,22 @@
         <p class="preview-placeholder-text">Empty file</p>
       </div>
     {:else}
+      {#if showRendered && previewIsHtml && (htmlLoadsRemote || htmlTrusted)}
+        <div class="preview-notice flex items-center gap-2">
+          {#if htmlTrusted}
+            <span class="min-w-0 flex-1 truncate">
+              Remote content allowed - {htmlTrusted === "folder" ? "trusted folder" : "trusted file"}
+            </span>
+            <button class="shrink-0 rounded border border-[var(--app-border)] bg-transparent px-2 py-0.5 text-[var(--app-fg)] hover:bg-[var(--app-surface-raised)]" onclick={stopTrustingHtml}>Stop trusting</button>
+          {:else}
+            <span class="min-w-0 flex-1 truncate">Remote images, styles and fonts are blocked</span>
+            <button class="shrink-0 rounded border border-[var(--app-border)] bg-transparent px-2 py-0.5 text-[var(--app-fg)] hover:bg-[var(--app-surface-raised)]" onclick={() => trustHtml("file")}>Trust this file</button>
+            {#if parentFolder(previewPath)}
+              <button class="shrink-0 rounded border border-[var(--app-border)] bg-transparent px-2 py-0.5 text-[var(--app-fg)] hover:bg-[var(--app-surface-raised)]" onclick={() => trustHtml("folder")}>Trust this folder</button>
+            {/if}
+          {/if}
+        </div>
+      {/if}
       {#if preview.truncated && !(previewIsData && showRendered)}
         <p class="preview-notice">
           Large file - showing first 2 MB
@@ -445,7 +482,7 @@
         {#if showRendered && previewIsMarkdown}
           <MarkdownView source={preview.content ?? ""} onError={() => (markdownFailed = true)} />
         {:else if showRendered && previewIsHtml}
-          <HtmlView source={preview.content ?? ""} zoom={htmlZoom} />
+          <HtmlView source={preview.content ?? ""} path={previewPath} trusted={htmlTrusted !== null} zoom={htmlZoom} />
         {:else if showRendered && previewIsCsv}
           <CsvView content={preview.content ?? ""} />
         {:else if showRendered && previewIsData}
