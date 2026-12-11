@@ -340,11 +340,15 @@ export class FilePaneController {
     return this.contextTargets.length === 1 ? this.contextTargets[0] : null;
   }
   selectedSet = $derived(new Set(this.selection.paths));
-  /** Selected entries in listing order. */
+  /** Selected entries in display order, including rows inside folders opened in place. */
   selectedEntries = $derived.by(() => {
     const selected = this.selectedSet;
     if (selected.size === 0) return [];
-    return this.sourceEntries.filter((entry) => selected.has(entry.path));
+    const listed = this.sourceEntries.filter((entry) => selected.has(entry.path));
+    if (listed.length === selected.size) return listed;
+    // Rows inside folders opened in place are shown but not listed: take the shown order.
+    const shown = (this.navigator?.order() ?? []).filter((entry) => selected.has(entry.path));
+    return shown.length > listed.length ? shown : listed;
   });
   get sourceEntries(): DirectoryEntry[] {
     return this.tabs.active.location.kind === "recents" ? this.recentEntries : this.visibleEntries;
@@ -503,10 +507,10 @@ export class FilePaneController {
 
   /** Keeps only selected paths that are still listed. */
   pruneSelection() {
-    const next = prune(
-      this.selection,
-      this.sourceEntries.map((entry) => entry.path),
-    );
+    // Rows inside folders opened in place are shown but not part of the listing itself.
+    const listed = this.sourceEntries.map((entry) => entry.path);
+    const shown = this.navigator?.order().map((entry) => entry.path) ?? [];
+    const next = prune(this.selection, shown.length ? [...new Set([...listed, ...shown])] : listed);
     if (next !== this.selection) this.setSelection(next);
   }
 

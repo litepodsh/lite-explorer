@@ -12,6 +12,10 @@
   import { createRowVirtualizer } from "#lib/virtual/row-virtualizer.svelte.js";
   import ListItem, { type DirectoryEntry } from "./list-item.svelte";
   import { settings } from "#lib/settings/settings.svelte.js";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { isAppBundle } from "#lib/file-ops/bundles.js";
+  import { platformState } from "#lib/state/platform.svelte.js";
+  import { markTreeMotion } from "./tree-motion.js";
   import { orderEntries, entryType, type ListOrder, type SortColumn, type SortDir } from "./sort.js";
   import { DEFAULT_COLUMNS, COLUMN_LABELS, loadColumns, saveColumns, moveColumn, type ListColumn } from "./columns.js";
   import { loadFolderSort, saveFolderSort } from "./folder-sort.js";
@@ -60,6 +64,7 @@
     previewing = false,
     gridZoom = 1,
     onGridZoom,
+    tree = false,
   } = $props<{
     entries?: DirectoryEntry[];
     onFilesChanged?: () => void;
@@ -100,6 +105,8 @@
     /** Tile scale supplied by the grid-view zoom control. */
     gridZoom?: number;
     onGridZoom?: (delta: number) => void;
+    /** Folders in list view open in place, showing their contents indented below them. */
+    tree?: boolean;
     /** Paths of shown rows that carry no size or dates yet, for a streamed network listing. */
     onNeedDetails?: (paths: string[]) => void;
   }>();
@@ -256,7 +263,7 @@
     }
     return stale.length > 0 ? new Set(stale) : null;
   });
-  let visibleEntries = $derived.by((): DirectoryEntry[] => {
+  let topEntries = $derived.by((): DirectoryEntry[] => {
     lastOrder = orderEntries(
       entries,
       sortColumn,
@@ -270,6 +277,88 @@
     );
     return lastOrder.shown;
   });
+
+  // Folders opened in place. Their contents stay cached while closed, so reopening is instant
+  // and nested folders that were open come back open.
+  const expanded = new SvelteSet<string>();
+  const childListings = new SvelteMap<string, DirectoryEntry[]>();
+  const loadingFolders = new SvelteSet<string>();
+  let treeMode = $derived(tree && view === "list" && !previewing);
+
+  function canExpand(entry: DirectoryEntry): boolean {
+    return treeMode && entry.is_directory && entry.relative_path == null && entry.inner_path == null &&
+      canDragOut(entry) && !isAppBundle(entry, platformState.current);
+  }
+
+  async function loadChildren(path: string): Promise<boolean> {
+    try {
+      childListings.set(path, await invoke<DirectoryEntry[]>("read_directory", { path }));
+      return true;
+    } catch (error) {
+      console.warn("Could not open folder in place", path, error);
+      childListings.delete(path);
+      expanded.delete(path);
+      return false;
+    }
+  }
+
+  // Index of the folder that just opened or closed: its rows unfold from it and fold back into it.
+  let motionAnchor = -1;
+  const indexOf = (path: string) => visibleEntries.findIndex((item: DirectoryEntry) => item.path === path);
+  async function toggleFolder(entry: DirectoryEntry) {
+    const path = entry.path;
+    if (expanded.has(path)) {
+      motionAnchor = indexOf(path);
+      markTreeMotion("collapse");
+      expanded.delete(path);
+      return;
+    }
+    if (loadingFolders.has(path)) return;
+    if (!childListings.has(path)) {
+      loadingFolders.add(path);
+      const loaded = await loadChildren(path);
+      loadingFolders.delete(path);
+      if (!loaded) return;
+    }
+    motionAnchor = indexOf(path);
+    markTreeMotion("expand");
+    expanded.add(path);
+  }
+
+  /** Distance from a row to the folder that just opened or closed. Read when the row's
+   *  transition starts, so rows being removed still measure from their last position. */
+  function treeOffset(index: number): number {
+    return motionAnchor < 0 ? 0 : Math.max(0, index - motionAnchor) * LIST_ROW_H;
+  }
+
+  // The listing reloaded (a file changed, an operation finished): refresh open folders too.
+  $effect(() => {
+    void entries;
+    untrack(() => {
+      for (const path of expanded) void loadChildren(path);
+    });
+  });
+
+  let treeRows = $derived.by((): { list: DirectoryEntry[]; depth: Map<string, number> | null } => {
+    const top = topEntries;
+    if (!treeMode || expanded.size === 0) return { list: top, depth: null };
+    const list: DirectoryEntry[] = [];
+    const depth = new Map<string, number>();
+    const visit = (items: DirectoryEntry[], level: number) => {
+      for (const entry of items) {
+        list.push(entry);
+        if (level > 0) depth.set(entry.path, level);
+        const children = expanded.has(entry.path) ? childListings.get(entry.path) : undefined;
+        if (children) {
+          const shown = orderEntries(children, sortColumn, sortDir, showHidden, null, undefined, undefined, undefined, settings.current.foldersFirst).shown;
+          visit(shown, level + 1);
+        }
+      }
+    };
+    visit(top, 0);
+    return { list, depth };
+  });
+  let visibleEntries = $derived(treeRows.list);
   let selectedVisible = $derived(visibleEntries.filter((entry: DirectoryEntry) => selectedPaths.has(entry.path)));
   let allSelected = $derived(visibleEntries.length > 0 && selectedVisible.length === visibleEntries.length);
   let externalOver = $derived(drag.overPaneId === paneId);
@@ -724,7 +813,7 @@
           {#if visibleEntries.length === 0}
             <p class="p-4 text-center text-[13px] text-[var(--app-fg-muted)]">This folder is empty.</p>
           {:else}
-            <div role="rowgroup" class="relative" style="height: {rows.totalSize}px;">
+            <div role="rowgroup" class="relative isolate" style="height: {rows.totalSize}px;">
               {#each rows.virtualItems as v (visibleEntries[v.index]?.path ?? v.key)}
                 {@const entry = visibleEntries[v.index]}
                 {#if entry}
@@ -746,6 +835,13 @@
                     {checkboxes}
                     revealDelay={revealDelay(v.index)}
                     renaming={entry.path === renamingPath}
+                    {treeMode}
+                    depth={treeRows.depth?.get(entry.path) ?? 0}
+                    expandable={canExpand(entry)}
+                    expanded={expanded.has(entry.path)}
+                    loadingChildren={loadingFolders.has(entry.path)}
+                    treeOffset={() => treeOffset(v.index)}
+                    onToggleExpand={toggleFolder}
                     style="position: absolute; top: 0; left: 0; width: 100%; min-width: {minimumWidth}px; height: {v.size}px; transform: translateY({v.start - scrollMargin}px); {gridTemplate}"
                     {onItemClick}
                     {onToggle}

@@ -15,6 +15,8 @@
   import { isAppBundle } from "#lib/file-ops/bundles.js";
   import SelectionCheckbox from "./selection-checkbox.svelte";
   import { checkboxReveal } from "./checkbox-reveal.js";
+  import { treeEnter, treeExit } from "./tree-motion.js";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   let {
     entry,
     downloadSnapshot,
@@ -45,6 +47,13 @@
     gridZoom = 1,
     gridTileHeight = 96,
     thumbnail,
+    treeMode = false,
+    depth = 0,
+    expandable = false,
+    expanded = false,
+    loadingChildren = false,
+    treeOffset,
+    onToggleExpand,
   } = $props<{
     entry: DirectoryEntry;
     downloadSnapshot?: DownloadSnapshot;
@@ -84,7 +93,19 @@
     gridZoom?: number;
     gridTileHeight?: number;
     thumbnail?: string | null;
+    /** List rows show a disclosure chevron and nest the contents of open folders. */
+    treeMode?: boolean;
+    /** Nesting level inside folders opened in place; 0 for the listed folder itself. */
+    depth?: number;
+    expandable?: boolean;
+    expanded?: boolean;
+    loadingChildren?: boolean;
+    /** Distance (px) to the folder that just opened or closed, for the unfold/fold motion. */
+    treeOffset?: () => number;
+    onToggleExpand?: (entry: DirectoryEntry) => void;
   }>();
+  // Nested chevrons line up under their parent's icon: chevron (16px) plus the cell gap (8px).
+  const TREE_INDENT = 24;
 
   // Local files get the OS icon; archive-inner entries are pseudo-paths with no
   // real file to query.
@@ -148,6 +169,31 @@
   const listIconSize = 17;
 </script>
 
+{#snippet listIcon()}
+{#if thumbnail}<span class="size-[17px] shrink-0 overflow-hidden" style={`width: ${listIconSize}px; height: ${listIconSize}px; border-radius: 3px`}><img src={thumbnail} alt="" draggable="false" class="size-full object-contain" /></span>{:else if entry.kind === "share"}<HardDriveIcon class="size-[17px] text-blue-400 stroke-[1.7]" style={`width: ${listIconSize}px; height: ${listIconSize}px`} />{:else}<EntryIcon path={entry.path} name={entry.name} directory={entry.is_directory && !isAppBundle(entry, platformState.current)} native={usesNativeIcon(entry)} size={listIconSize} />{/if}
+{/snippet}
+
+{#snippet disclosure()}
+{#if expandable}
+  <button
+    type="button"
+    class="tree-toggle"
+    data-expanded={expanded || undefined}
+    data-loading={loadingChildren || undefined}
+    aria-label={`${expanded ? "Collapse" : "Expand"} ${entry.name}`}
+    aria-expanded={expanded}
+    tabindex="-1"
+    onpointerdown={(event) => event.stopPropagation()}
+    onmousedown={(event) => event.preventDefault()}
+    ondblclick={(event) => event.stopPropagation()}
+    onclick={(event) => { event.stopPropagation(); onToggleExpand?.(entry); }}>
+    <ChevronRightIcon class="size-3.5" strokeWidth={2.2} />
+  </button>
+{:else}
+  <span class="tree-toggle-spacer" aria-hidden="true"></span>
+{/if}
+{/snippet}
+
 {#snippet sizeLabel()}
   {#if entry.size != null}
     {#key `${entry.size}:${entry.sizeComplete}`}
@@ -173,6 +219,10 @@
     data-join-prev={joinPrev || undefined}
     data-join-next={joinNext || undefined}
     data-zebra={zebra || undefined}
+    aria-level={treeMode ? depth + 1 : undefined}
+    aria-expanded={expandable ? expanded : undefined}
+    in:treeEnter|global={{ enabled: depth > 0, offset: treeOffset?.() ?? 0 }}
+    out:treeExit|global={{ enabled: depth > 0, offset: treeOffset?.() ?? 0 }}
     onclick={handleClick}
     onkeydown={() => {}}
     onpointerdown={(event) => onPointerDown?.(event, entry)}
@@ -182,10 +232,11 @@
       onContextMenu?.(entry);
     }}
     ondblclick={handleDblClick}>
-    <div role="gridcell" class="flex items-center gap-2 px-2">{#if checkboxes}<span class="flex" transition:checkboxReveal={{ delay: revealDelay }}><SelectionCheckbox checked={selected} label={`Select ${entry.name}`} onToggle={() => onToggle?.(entry)} /></span>{/if}{#if thumbnail}<span class="size-[17px] shrink-0 overflow-hidden" style={`width: ${listIconSize}px; height: ${listIconSize}px; border-radius: 3px`}><img src={thumbnail} alt="" draggable="false" class="size-full object-contain" /></span>{:else if entry.kind === "share"}<HardDriveIcon class="size-[17px] text-blue-400 stroke-[1.7]" style={`width: ${listIconSize}px; height: ${listIconSize}px`} />{:else}<EntryIcon path={entry.path} name={entry.name} directory={entry.is_directory && !isAppBundle(entry, platformState.current)} native={usesNativeIcon(entry)} size={listIconSize} />{/if}</div>
+    <div role="gridcell" class="flex items-center gap-2 px-2">{#if checkboxes}<span class="flex" transition:checkboxReveal={{ delay: revealDelay }}><SelectionCheckbox checked={selected} label={`Select ${entry.name}`} onToggle={() => onToggle?.(entry)} /></span>{/if}{#if !treeMode}{@render listIcon()}{:else if depth === 0}{@render disclosure()}{/if}</div>
     {#each columns as column (column)}
     {#if column === "name"}
-    <div role="gridcell" class:column-source={draggedColumn === column} class="flex min-w-0 items-center gap-2 px-2">
+    <div role="gridcell" class:column-source={draggedColumn === column} class="flex min-w-0 items-center gap-2 px-2" style={treeMode && depth > 1 ? `padding-left: calc(0.5rem + ${(depth - 1) * TREE_INDENT}px)` : undefined}>
+      {#if treeMode}{#if depth > 0}{@render disclosure()}{/if}{@render listIcon()}{/if}
       <span class="min-w-0 flex-1 truncate">
       {#if renaming}
         <span class="relative flex w-full items-center gap-0.5 overflow-hidden rounded-sm border border-[var(--app-accent)]/60 bg-[var(--app-input)] pr-1 transition-colors duration-300 motion-reduce:transition-none">
@@ -299,6 +350,50 @@
     transition:
       transform 240ms cubic-bezier(0.2, 0, 0, 1),
       background-color 140ms var(--ease);
+  }
+
+  .tree-toggle,
+  .tree-toggle-spacer {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+  }
+
+  .tree-toggle {
+    border-radius: 4px;
+    color: var(--app-fg-muted);
+    transition:
+      color 140ms ease,
+      background-color 140ms ease;
+  }
+
+  .tree-toggle:hover {
+    color: var(--app-fg);
+    background: color-mix(in srgb, var(--app-fg) 10%, transparent);
+  }
+
+  .tree-toggle :global(svg) {
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .tree-toggle[data-expanded] :global(svg) {
+    transform: rotate(90deg);
+  }
+
+  .tree-toggle[data-loading] :global(svg) {
+    animation: tree-loading 900ms ease-in-out infinite;
+  }
+
+  @keyframes tree-loading {
+    50% { opacity: 0.35; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tree-toggle :global(svg) { transition: none; }
+    .tree-toggle[data-loading] :global(svg) { animation: none; }
   }
 
   .file-row[data-zebra] {

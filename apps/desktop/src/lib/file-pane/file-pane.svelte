@@ -328,6 +328,7 @@
           entries={controller.visibleEntries}
           searchQuery={controller.searchMode === "content" ? controller.searchQuery.trim() : ""}
           sortKey={controller.listingPath}
+          tree={!controller.searchResults && !controller.remoteListing}
           view={controller.viewMode}
           {gridZoom}
           {onGridZoom}
