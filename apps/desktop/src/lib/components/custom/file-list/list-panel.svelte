@@ -475,7 +475,7 @@
   const LIST_ROW_H = 36; // h-9
   const SEARCH_ROW_H = 50; // name plus a path/snippet line
   // Icons can grow to 3× without turning every tile into a 3× empty canvas.
-  const GRID_ITEM_H = $derived(Math.max(96, Math.round(68 + 19 * gridZoom)));
+  const GRID_ITEM_H = $derived(Math.max(104, Math.round(68 + 19 * gridZoom)));
   const GRID_GAP = 1;
   const GRID_ROW_H = $derived(GRID_ITEM_H + GRID_GAP);
   const GRID_TOP = 8; // mt-2 above the grid rows

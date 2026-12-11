@@ -140,8 +140,11 @@
     else onRename?.(entry.path, value);
   }
 
-  const gridIconSize = $derived(Math.min(Math.max(48, Math.round(32 * gridZoom)), Math.round(gridTileHeight * 0.7)));
-  const thumbnailSize = $derived(Math.min(160, Math.max(48, Math.round(gridTileHeight * 0.62))));
+  // Space left for the icon once padding (16), name (16), size (16) and row gaps (8) are taken,
+  // so icons and thumbnails never spill onto the label at small zoom levels.
+  const gridMediaMax = $derived(Math.max(24, gridTileHeight - 56));
+  const gridIconSize = $derived(Math.min(Math.max(40, Math.round(32 * gridZoom)), gridMediaMax));
+  const thumbnailSize = $derived(Math.min(160, gridMediaMax));
   const listIconSize = 17;
 </script>
 
@@ -227,7 +230,7 @@
 {:else}
   <button
     style={`height: ${gridTileHeight}px`}
-    class="file-tile relative grid h-24 w-full min-w-0 grid-rows-[minmax(0,1fr)_1rem] items-center gap-1 rounded-md border-0 bg-transparent p-2 text-center text-[13px] text-[var(--app-fg)] {dropTarget ? 'entry-drop-target' : ''} {pasted ? 'entry-pasted' : ''}"
+    class="file-tile relative grid h-24 w-full min-w-0 grid-rows-[minmax(0,1fr)_1rem_1rem] items-center gap-1 rounded-md border-0 bg-transparent p-2 text-center text-[13px] text-[var(--app-fg)] {dropTarget ? 'entry-drop-target' : ''} {pasted ? 'entry-pasted' : ''}"
     aria-label={entry.name}
     aria-pressed={selected}
     data-entry-path={entry.path}
@@ -271,7 +274,7 @@
       <span class="max-w-full truncate leading-4" title={entry.name}>{entry.name}</span>
     {/if}
     {#if entry.sizeComplete != null}
-      <span class="text-[10px] tabular-nums text-[var(--app-fg-muted)]">{@render sizeLabel()}</span>
+      <span class="text-[10px] leading-4 tabular-nums text-[var(--app-fg-muted)]">{@render sizeLabel()}</span>
     {/if}
   </button>
 {/if}
