@@ -236,3 +236,52 @@ describe("orderEntries", () => {
     expect(names(shown)).toEqual(["a.zip", "b.zip"]);
   });
 });
+
+describe("folders first", () => {
+  const files: DirectoryEntry[] = [
+    entry("banana.txt", false, 300),
+    entry("docs", true, 0),
+    entry("Apple.txt", false, 100),
+    entry("Tool.app", true, 0),
+    entry("assets", true, 0),
+  ];
+
+  it("keeps folders on top in both directions, with app bundles among the files", () => {
+    expect(names(sortEntries(files, "name", "asc", true))).toEqual([
+      "assets",
+      "docs",
+      "Apple.txt",
+      "banana.txt",
+      "Tool.app",
+    ]);
+    expect(names(sortEntries(files, "name", "desc", true))).toEqual([
+      "docs",
+      "assets",
+      "Tool.app",
+      "banana.txt",
+      "Apple.txt",
+    ]);
+  });
+
+  it("groups folders first without a sort column, keeping arrival order", () => {
+    expect(names(orderEntries(files, null, "asc", false, null, undefined, undefined, undefined, true).shown)).toEqual([
+      "docs",
+      "assets",
+      "banana.txt",
+      "Apple.txt",
+      "Tool.app",
+    ]);
+  });
+
+  it("merges streamed rows in folder-first order, matching a full sort", () => {
+    const first = orderEntries(files.slice(0, 3), "name", "asc", false, null, undefined, undefined, undefined, true);
+    const next = orderEntries(files, "name", "asc", false, first, undefined, undefined, undefined, true);
+    expect(names(next.shown)).toEqual(names(sortEntries(files, "name", "asc", true)));
+  });
+
+  it("re-sorts when the setting changes", () => {
+    const grouped = orderEntries(files, "name", "asc", false, null, undefined, undefined, undefined, true);
+    const mixed = orderEntries(files, "name", "asc", false, grouped, undefined, undefined, undefined, false);
+    expect(names(mixed.shown)).toEqual(names(sortEntries(files, "name", "asc")));
+  });
+});

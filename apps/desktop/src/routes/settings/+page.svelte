@@ -242,6 +242,11 @@
               checked={current.showHiddenFiles}
             onchange={(checked) => settings.set("showHiddenFiles", checked)} />
             <DialogSwitch
+              label="Show folders before files"
+              description="Keeps folders at the top of every list, whatever the sort column or direction."
+              checked={current.foldersFirst}
+            onchange={(checked) => settings.set("foldersFirst", checked)} />
+            <DialogSwitch
               label="Automatically calculate folder sizes in Home"
               description="Calculate recursive folder sizes whenever you open your user folder or any folder inside it. Keeps your current sort order."
               checked={current.automaticSizesInHome}

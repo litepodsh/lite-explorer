@@ -11,6 +11,7 @@
   import * as Resizable from "#lib/components/ui/resizable/index.js";
   import { createRowVirtualizer } from "#lib/virtual/row-virtualizer.svelte.js";
   import ListItem, { type DirectoryEntry } from "./list-item.svelte";
+  import { settings } from "#lib/settings/settings.svelte.js";
   import { orderEntries, entryType, type ListOrder, type SortColumn, type SortDir } from "./sort.js";
   import { DEFAULT_COLUMNS, COLUMN_LABELS, loadColumns, saveColumns, moveColumn, type ListColumn } from "./columns.js";
   import { loadFolderSort, saveFolderSort } from "./folder-sort.js";
@@ -265,6 +266,7 @@
       activeDownloads ?? undefined,
       partialDownloads ?? undefined,
       staleDownloads ?? undefined,
+      settings.current.foldersFirst,
     );
     return lastOrder.shown;
   });

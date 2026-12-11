@@ -30,6 +30,8 @@ export type Settings = {
   showWhichKey: boolean;
   chordTimeoutMs: ChordTimeout;
   showHiddenFiles: boolean;
+  /** Lists folders ahead of files, whatever the sort column and direction. */
+  foldersFirst: boolean;
   automaticSizesInHome: boolean;
   automaticSizePaths: string[];
   defaultViewMode: "list" | "grid";
@@ -70,6 +72,7 @@ export function defaultSettings({ dev }: { dev: boolean }): Settings {
     showWhichKey: true,
     chordTimeoutMs: 1500,
     showHiddenFiles: false,
+    foldersFirst: true,
     automaticSizesInHome: false,
     automaticSizePaths: [],
     defaultViewMode: "list",
@@ -108,6 +111,7 @@ const VALIDATORS: { [K in SettingKey]: (value: unknown) => value is Settings[K] 
   chordTimeoutMs: (value): value is ChordTimeout =>
     value === 1000 || value === 1500 || value === 3000,
   showHiddenFiles: isBoolean,
+  foldersFirst: isBoolean,
   automaticSizesInHome: isBoolean,
   automaticSizePaths: (value): value is string[] =>
     Array.isArray(value) &&

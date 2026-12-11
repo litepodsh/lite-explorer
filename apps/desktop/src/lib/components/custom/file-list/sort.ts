@@ -27,17 +27,35 @@ function compare(a: DirectoryEntry, b: DirectoryEntry, column: SortColumn): numb
   }
 }
 
-function comparator(column: SortColumn, dir: SortDir) {
+/** Folders group ahead of files. App bundles open like files, so they stay with the files. */
+function isFolder(entry: DirectoryEntry): boolean {
+  return entry.is_directory && !entry.name.toLowerCase().endsWith(".app");
+}
+
+function folderFirst(a: DirectoryEntry, b: DirectoryEntry): number {
+  return Number(isFolder(b)) - Number(isFolder(a));
+}
+
+/** Folders stay on top in both directions when `foldersFirst` is set, like Finder's option. */
+function comparator(column: SortColumn, dir: SortDir, foldersFirst = false) {
   const factor = dir === "asc" ? 1 : -1;
-  return (a: DirectoryEntry, b: DirectoryEntry) => compare(a, b, column) * factor;
+  return (a: DirectoryEntry, b: DirectoryEntry) =>
+    (foldersFirst ? folderFirst(a, b) : 0) || compare(a, b, column) * factor;
+}
+
+/** The order for a listing, or null when it keeps the order it arrived in. */
+function orderComparator(column: SortColumn | null, dir: SortDir, foldersFirst: boolean) {
+  if (column) return comparator(column, dir, foldersFirst);
+  return foldersFirst ? folderFirst : null;
 }
 
 export function sortEntries(
   entries: DirectoryEntry[],
   column: SortColumn,
   dir: SortDir,
+  foldersFirst = false,
 ): DirectoryEntry[] {
-  return [...entries].sort(comparator(column, dir));
+  return [...entries].sort(comparator(column, dir, foldersFirst));
 }
 
 /** The shown order of a listing and the listing it came from, kept to sort streamed rows.
@@ -50,6 +68,7 @@ export type ListOrder = {
   column: SortColumn | null;
   dir: SortDir;
   showHidden: boolean;
+  foldersFirst: boolean;
   /** Active-download set used when this order was built. */
   pinned: ReadonlySet<string>;
 };
@@ -79,9 +98,11 @@ export function orderEntries(
   activeDownloads?: ReadonlySet<string>,
   partialDownloads?: ReadonlySet<string>,
   staleDownloads?: ReadonlySet<string>,
+  foldersFirst = false,
 ): ListOrder {
   const keep = (entry: DirectoryEntry) => showHidden || !entry.is_hidden;
-  const order = (list: DirectoryEntry[]) => (column ? list.sort(comparator(column, dir)) : list);
+  const cmp = orderComparator(column, dir, foldersFirst);
+  const order = (list: DirectoryEntry[]) => (cmp ? list.sort(cmp) : list);
   const pinSet = union3(activeDownloads, partialDownloads, staleDownloads);
   const split = (list: DirectoryEntry[]): { pinned: DirectoryEntry[]; rest: DirectoryEntry[] } => {
     if (pinSet.size === 0) return { pinned: [], rest: list };
@@ -97,6 +118,7 @@ export function orderEntries(
     previous.column === column &&
     previous.dir === dir &&
     previous.showHidden === showHidden &&
+    previous.foldersFirst === foldersFirst &&
     appends(previous.source, entries)
   ) {
     if (entries.length === previous.source.length) return previous;
@@ -109,20 +131,20 @@ export function orderEntries(
     if (pinningChanged || addedPinned.length > 0) {
       const all = showHidden ? entries : entries.filter(keep);
       const { pinned, rest } = split(all);
-      const sorted = column ? order(rest) : rest;
+      const sorted = order(rest);
       const shown = assemble(pinned, sorted);
-      return { source: entries, shown, column, dir, showHidden, pinned: pinSet };
+      return { source: entries, shown, column, dir, showHidden, foldersFirst, pinned: pinSet };
     }
-    const sortedAdded = column ? order(addedRest) : addedRest;
-    const merged = column ? merge(prevRest, sortedAdded, comparator(column, dir)) : prevRest.concat(sortedAdded);
+    const sortedAdded = order(addedRest);
+    const merged = cmp ? merge(prevRest, sortedAdded, cmp) : prevRest.concat(sortedAdded);
     const shown = assemble(prevPinned, merged);
-    return { source: entries, shown, column, dir, showHidden, pinned: previous.pinned };
+    return { source: entries, shown, column, dir, showHidden, foldersFirst, pinned: previous.pinned };
   }
   const kept = showHidden ? entries : entries.filter(keep);
   const { pinned, rest } = split(kept === entries ? [...entries] : kept);
-  const sorted = column ? order(rest) : rest;
+  const sorted = order(rest);
   const shown = assemble(pinned, sorted);
-  return { source: entries, shown, column, dir, showHidden, pinned: pinSet };
+  return { source: entries, shown, column, dir, showHidden, foldersFirst, pinned: pinSet };
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
