@@ -136,6 +136,9 @@ jpeg-encoder = "0.7"
 notify-debouncer-mini = "0.7.0"
 # Parallel directory walk for search, with its .gitignore filtering turned off.
 ignore = "0.4"
+portable-pty = "0.9.0"
+rmcp = { version = "3.11.0", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
+cap-std = "3.4.4"
 
 
 [lints.clippy]

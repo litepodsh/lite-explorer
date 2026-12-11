@@ -4,8 +4,8 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import FileIcon from "@lucide/svelte/icons/file";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+  import PaneStatus from "#lib/components/custom/status-bar/pane-status.svelte";
   import WindowControls from "#lib/components/custom/titlebar/window-controls.svelte";
   import ImageView from "#lib/components/custom/preview/image-view.svelte";
   import MediaView from "#lib/components/custom/preview/media-view.svelte";
@@ -24,6 +24,7 @@
   let error = $state("");
   let platform = $state<Exclude<Platform, "unknown">>("windows");
   const controlsPlatform = $derived(platform === "macos" ? null : platform);
+  const loading = $derived(Boolean(path) && (!preview || (isMediaKind(preview.kind) && !mediaUrl)));
 
   const appWindow = getCurrentWindow();
 
@@ -91,6 +92,7 @@
 
 <div
   class="viewer-window flex h-screen w-screen flex-col overflow-hidden bg-[#141211] text-[var(--app-fg)]"
+  class:viewer-status={Boolean(error) || loading}
   data-platform={platform}
 >
   <header
@@ -109,39 +111,34 @@
 
   <div class="relative min-h-0 flex-1">
     {#if error}
-      <div class="grid h-full place-content-center justify-items-center gap-2 px-6 text-center">
-        <FileIcon class="mb-1 size-12 stroke-[1.2] text-[#67635f]" />
-        <p class="text-[15px] font-semibold text-[var(--app-fg)]">Can’t preview this file</p>
-        <p class="text-[12px] break-all text-[#9c9895]">{error}</p>
+      <PaneStatus kind="file" title="Can’t preview this file" detail={error}>
         {#if path}
-          <button
-            type="button"
-            class="mt-1 flex items-center gap-1.5 rounded-full border-0 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-medium text-[var(--app-fg)] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white/[0.12] active:scale-[0.97]"
-            onclick={() => openTarget(path)}
-          >
+          <button type="button" onclick={() => openTarget(path)}>
             <ExternalLinkIcon class="size-3.5 stroke-[1.8]" /> Open with default app
           </button>
         {/if}
-      </div>
-    {:else if preview && isMediaKind(preview.kind)}
-      {#if mediaUrl}
-        {#if preview.kind === "image"}
-          <ImageView src={mediaUrl} name={preview.name} />
-        {:else if preview.kind === "pdf"}
-          <PdfView src={mediaUrl} name={preview.name} />
-        {:else if preview.kind === "video" || preview.kind === "audio"}
-          <MediaView src={mediaUrl} name={preview.name} kind={preview.kind} path={path} autofocus />
-        {/if}
-      {:else}
-        <div class="grid h-full place-items-center">
-          <span class="size-7 animate-spin rounded-full border-2 border-white/20 border-t-white/70" aria-label="Loading"></span>
-        </div>
+      </PaneStatus>
+    {:else if loading}
+      <PaneStatus kind="loading" title="Loading preview…" />
+    {:else if preview && mediaUrl}
+      {#if preview.kind === "image"}
+        <ImageView src={mediaUrl} name={preview.name} />
+      {:else if preview.kind === "pdf"}
+        <PdfView src={mediaUrl} name={preview.name} />
+      {:else if preview.kind === "video" || preview.kind === "audio"}
+        <MediaView src={mediaUrl} name={preview.name} kind={preview.kind} path={path} autofocus />
       {/if}
     {/if}
   </div>
 </div>
 
 <style>
+  .viewer-status {
+    background: var(--app-bg);
+  }
+  .viewer-status .viewer-titlebar > span {
+    color: var(--app-fg-muted);
+  }
   .viewer-window[data-platform="macos"] .viewer-titlebar {
     padding-left: 84px;
   }

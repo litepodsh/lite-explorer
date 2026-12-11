@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import UploadIcon from "@lucide/svelte/icons/upload";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import CopyIcon from "@lucide/svelte/icons/copy";
@@ -22,10 +23,14 @@
     jobs,
     open = true,
     onToggle = () => {},
+    tools,
+    compact = false,
   }: {
     jobs: JobsStore;
     open?: boolean;
     onToggle?: () => void;
+    tools?: Snippet;
+    compact?: boolean;
   } = $props();
 
   let filter = $state<JobFilter>("all");
@@ -75,7 +80,7 @@
   let shown = $derived(jobs.visible(filter));
 </script>
 
-<section class="activity-drawer" class:open>
+<section class="activity-drawer" class:open class:compact>
   <header class="activity-head">
     <span class="title">
       <RotateCwIcon class="size-4" />
@@ -88,6 +93,7 @@
       {/each}
     </div>
     <div class="spacer"></div>
+    {#if tools}<div class="activity-tools">{@render tools()}</div>{/if}
     <button class="ghost" onclick={() => jobs.clearCompleted()}>Clear completed</button>
     <button class="collapse" aria-label={open ? "Collapse activity" : "Open activity"} onclick={onToggle}>
       {#if open}<ChevronDownIcon class="size-4" />{:else}<ChevronUpIcon class="size-4" />{/if}
@@ -182,6 +188,7 @@
   .activity-drawer.open {
     height: 260px;
   }
+  .activity-drawer.open.compact { height: clamp(120px, 24vh, 200px); }
   @media (prefers-reduced-motion: reduce) {
     .activity-drawer { transition: none; }
   }
@@ -193,6 +200,28 @@
     height: 44px;
     padding: 0 14px;
     border-bottom: 1px solid var(--app-border);
+  }
+  @container finder-content (max-width: 560px) {
+    .activity-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: "title tools toggle";
+      align-content: center;
+      height: auto;
+      min-height: 44px;
+      row-gap: 6px;
+    }
+    .activity-drawer.open .activity-head {
+      grid-template-areas: "title tools toggle" "filters filters clear";
+      padding-block: 7px;
+    }
+    .title { grid-area: title; }
+    .activity-tools { grid-area: tools; }
+    .collapse { grid-area: toggle; justify-self: end; }
+    .filters { grid-area: filters; justify-self: start; }
+    .ghost { grid-area: clear; justify-self: end; }
+    .spacer,
+    .activity-drawer:not(.open) :is(.filters, .ghost) { display: none; }
   }
   .title {
     display: flex;

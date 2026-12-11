@@ -22,6 +22,9 @@
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import Rows2Icon from "@lucide/svelte/icons/rows-2";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import TerminalIcon from "@lucide/svelte/icons/terminal";
+  import PlugIcon from "@lucide/svelte/icons/plug";
+  import McpSetup from "#lib/terminal/mcp-setup.svelte";
   import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
   import FinderSearch from "#lib/components/custom/finder-search.svelte";
   import PathBar from "#lib/components/custom/path-bar/path-bar.svelte";
@@ -190,6 +193,34 @@
   let horizontalScrollAtEnd = $state(true);
   const jobs = new JobsStore();
   let activityOpen = $state(false);
+  let terminalOpen = $state(false);
+  let terminalDirectory = $state<string | null>(null);
+  let terminalButton: HTMLButtonElement;
+  let TerminalPanel = $state<typeof import("#lib/terminal/terminal-panel.svelte").default>();
+  let mcpOpen = $state(false);
+  const localFolder = $derived(activeController.isBrowsableFolder() && !activeController.listingError &&
+    !activeController.remoteListing && !isNetworkPath(headerPath) && !activeController.disconnected ? headerPath : null);
+
+  async function toggleTerminal() {
+    if (terminalOpen) {
+      terminalOpen = false;
+      terminalButton.focus();
+    } else {
+      keyboard.cancel();
+      terminalDirectory = localFolder;
+      terminalOpen = true;
+      try {
+        TerminalPanel ??= (await import("#lib/terminal/terminal-panel.svelte")).default;
+      } catch (error) {
+        terminalOpen = false;
+        reportCommandError("Couldn’t open terminal", error);
+      }
+    }
+  }
+
+  function inTerminal(event: KeyboardEvent): boolean {
+    return event.target instanceof Element && Boolean(event.target.closest("[data-terminal-input]"));
+  }
   let finderSearch = $state<ReturnType<typeof FinderSearch>>();
   let sidebar = $state<ReturnType<typeof AppSidebar>>();
   let transferActivity = $derived(
@@ -592,7 +623,7 @@
     window.addEventListener("keydown", markKeyboard, true);
     // Capture F5 before focused widgets or the webview can reload the whole app.
     const refreshFolder = (event: KeyboardEvent) => {
-      if (event.key !== "F5") return;
+      if (event.key !== "F5" || inTerminal(event)) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
@@ -1152,7 +1183,7 @@
 </script>
 
 <svelte:head><title>{activeController.selected} - Lite Explorer</title></svelte:head>
-<svelte:window onkeydown={keyboard.handle}></svelte:window>
+<svelte:window onkeydown={(event) => { if (!inTerminal(event)) keyboard.handle(event); }}></svelte:window>
 
 {#if platform === "windows" || platform === "linux"}
   <TitleBar platform={platform} />
@@ -1397,11 +1428,27 @@
       {/each}
     </div>
 
+    {#if terminalOpen && TerminalPanel}
+      <TerminalPanel path={terminalDirectory} onClose={toggleTerminal} />
+    {/if}
     <ActivityDrawer
       jobs={jobs}
       open={activityOpen}
+      compact={terminalOpen}
       onToggle={() => activityOpen = !activityOpen}
-    />
+    >
+      {#snippet tools()}
+        <div class="workspace-tools">
+          <button type="button" bind:this={terminalButton} aria-pressed={terminalOpen} title="Toggle integrated terminal" onclick={toggleTerminal}>
+            <TerminalIcon /> Terminal
+          </button>
+          <button type="button" aria-haspopup="dialog" title="MCP server setup" onclick={() => mcpOpen = true}>
+            <PlugIcon /> MCP
+          </button>
+        </div>
+      {/snippet}
+    </ActivityDrawer>
+    {#if mcpOpen}<McpSetup bind:open={mcpOpen} initialFolder={localFolder} windows={platform === "windows"} />{/if}
 
     <TransferToast jobs={jobs} />
 
@@ -1472,6 +1519,22 @@
 <DragGhost />
 
 <style>
+  .workspace-tools { display: flex; flex-shrink: 0; gap: 4px; }
+  .workspace-tools button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 0 7px;
+    border-radius: var(--finder-control-radius);
+    color: var(--app-fg-muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .workspace-tools button:hover { background: var(--app-hover-strong); color: var(--app-fg); }
+  .workspace-tools button[aria-pressed="true"] { background: var(--app-hover-strong); color: var(--app-accent); }
+  .workspace-tools :global(svg) { width: 13px; height: 13px; }
+
   :global(.grid-zoom-slider [data-slot="slider-track"]) {
     background: var(--app-surface-raised);
     box-shadow: inset 0 1px 2px rgb(0 0 0 / 28%), inset 0 1px 1px rgb(255 255 255 / 18%);

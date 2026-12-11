@@ -32,7 +32,6 @@
   import FilmIcon from "@lucide/svelte/icons/film";
   import MusicIcon from "@lucide/svelte/icons/music";
   import FolderOutputIcon from "@lucide/svelte/icons/folder-output";
-  import UnplugIcon from "@lucide/svelte/icons/unplug";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import InfoIcon from "@lucide/svelte/icons/info";
   import PackageOpenIcon from "@lucide/svelte/icons/package-open";
@@ -48,6 +47,7 @@
   import { isNetworkPath } from "#lib/remote/network-locations.js";
   import { canFavorite } from "#lib/favorites/favorites.js";
   import PathStatusBar from "#lib/components/custom/status-bar/path-status-bar.svelte";
+  import PaneStatus from "#lib/components/custom/status-bar/pane-status.svelte";
   import CompressDialog from "#lib/components/custom/dialog/compress-dialog.svelte";
   import ConvertDialog from "#lib/components/custom/dialog/convert-dialog.svelte";
   import TranscodeDialog from "#lib/components/custom/dialog/transcode-dialog.svelte";
@@ -218,7 +218,7 @@
               scrollTop={0} />
           </div>
         {:else}
-          <section class="finder-empty" aria-live="polite"><p>Loading…</p></section>
+          <PaneStatus kind="loading" title="Loading…" />
         {/if}
       </div>
     {/if}
@@ -229,24 +229,22 @@
       showHidden={showHiddenFiles}
       onOpen={(entry) => controller.openLocation({ name: entry.name, path: entry.path, kind: "folder" })} />
   {:else if controller.listing && controller.entries.length === 0}
-    <section class="finder-empty" aria-live="polite"><p>Loading {controller.selected}…</p></section>
+    <PaneStatus kind="loading" title={`Loading ${controller.selected}…`} />
   {:else if controller.disconnected}
-    <section class="finder-empty network-disconnected" aria-live="polite">
-      <UnplugIcon />
-      <h1>“{controller.disconnected.name}” is disconnected</h1>
-      <p>The share was ejected or the server connection ended.</p>
+    <PaneStatus
+      kind="connection"
+      title={`“${controller.disconnected.name}” is disconnected`}
+      detail="The share was ejected or the server connection ended.">
       <button
-        class="reconnect-button"
+        type="button"
         disabled={reconnecting}
         onclick={() => controller.disconnected && onReconnect(controller.disconnected)}
         >{reconnecting ? "Reconnecting…" : "Reconnect"}</button>
-    </section>
+    </PaneStatus>
   {:else if controller.listingError}
-    <section class="finder-empty" aria-live="polite">
-      <FolderIcon />
-      <h1>Can’t open {controller.selected}</h1>
-      <p>{controller.listingError}</p>
-    </section>
+    <PaneStatus kind="folder" title={`Can’t open ${controller.selected}`} detail={controller.listingError}>
+      <button type="button" onclick={() => controller.refresh()}>Retry</button>
+    </PaneStatus>
   {:else if controller.tabs.active.location.kind === "recents" && controller.recentEntries.length}
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex items-center justify-end px-3 pt-2">

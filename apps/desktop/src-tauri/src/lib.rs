@@ -23,6 +23,10 @@ use app::window::{set_webview_background, unlock_webview_frame_rate};
 use system::folder_usage::FolderScans;
 use tauri::{Manager, WindowEvent};
 
+pub fn run_mcp(root: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    tauri::async_runtime::block_on(app::mcp::serve(root))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let analytics = app::analytics::Analytics::load();
@@ -52,6 +56,9 @@ pub fn run() {
                     if matches!(event, WindowEvent::CloseRequested { .. }) {
                         save_window_state(&window);
                     }
+                    if matches!(event, WindowEvent::Destroyed) {
+                        window.state::<app::terminal::TerminalSessions>().close_all();
+                    }
                 });
             }
             app.manage(analytics);
@@ -79,6 +86,7 @@ pub fn run() {
                 std::collections::HashSet::new(),
             )));
             app.manage(swipe_nav::SwipeState::default());
+            app.manage(app::terminal::TerminalSessions::default());
             app.manage(explorer::watch::FolderWatchers::default());
             let menu = app::menu::build(app.handle())?;
             app.manage(app::menu::AppMenu(menu.clone()));
@@ -96,6 +104,12 @@ pub fn run() {
         .invoke_handler(app::analytics::with_usage_events(tauri::generate_handler![
             app::general::os_detection,
             app::general::is_hyprland,
+            app::mcp::mcp_executable,
+            app::terminal::terminal_start,
+            app::terminal::terminal_output_ready,
+            app::terminal::terminal_write,
+            app::terminal::terminal_resize,
+            app::terminal::terminal_close,
             app::analytics::analytics_prefs,
             app::analytics::save_analytics,
             app::analytics::track_event,

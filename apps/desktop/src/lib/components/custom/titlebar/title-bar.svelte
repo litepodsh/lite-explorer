@@ -15,6 +15,7 @@
 
     // Capture phase: a menu shortcut wins over page handlers, like a native menu accelerator.
     const onKeydown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-terminal-input]")) return;
       altAlone = event.key === "Alt" && !event.ctrlKey && !event.shiftKey && !event.metaKey;
       const plain = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
       if (event.key === "F10" && plain) {
