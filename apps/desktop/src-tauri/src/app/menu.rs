@@ -459,9 +459,15 @@ pub fn handle(app: &AppHandle, id: &str) {
         }
     }
     if id == OPEN_SETTINGS {
-        if let Err(error) = open_settings_window(app) {
-            eprintln!("Couldn't open Settings: {error}");
-        }
+        // Menu events and the sync `trigger_menu` command run on the main thread. Building a
+        // webview window there deadlocks WebView2 on Windows: the window shows up black with no
+        // controls. Create it from the async runtime instead, like the `open_settings` command.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = open_settings_window(&app) {
+                eprintln!("Couldn't open Settings: {error}");
+            }
+        });
         return;
     }
     if id == "toggle-hidden-files" {
