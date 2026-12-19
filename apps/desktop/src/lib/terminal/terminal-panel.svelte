@@ -23,7 +23,9 @@
         foreground: theme.getPropertyValue("--app-fg").trim(),
         cursor: theme.getPropertyValue("--app-accent").trim(),
       };
-      terminal.options.fontFamily = theme.getPropertyValue("--app-font-mono").trim();
+      // The bundled "Commit Mono" web font has no Nerd Font icons (prompt glyphs
+      // render as its "404" .notdef box), so prefer an installed Nerd Font.
+      terminal.options.fontFamily = `"CommitMono Nerd Font Mono", "Symbols Nerd Font Mono", ${theme.getPropertyValue("--app-font-mono").trim()}`;
       fit.fit();
     }
     applyTheme();
