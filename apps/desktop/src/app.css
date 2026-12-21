@@ -2944,6 +2944,6 @@ button.ov-row:focus-visible {
   box-shadow: var(--app-well);
 }
 /* Zebra rows stay a whisper so the hairlines and the orange selection carry the list. */
-:root[data-theme^="litepod"] .file-row[data-zebra] {
+:root[data-theme^="litepod"] .file-row[data-zebra]:not([data-selected]) {
   background: color-mix(in srgb, var(--app-fg) 2.5%, transparent);
 }
