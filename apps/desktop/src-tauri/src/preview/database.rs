@@ -4,7 +4,7 @@
 use serde::Serialize;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow},
-    Row, TypeInfo, ValueRef,
+    AssertSqlSafe, Row, TypeInfo, ValueRef,
 };
 use tauri::State;
 
@@ -150,7 +150,8 @@ async fn list_tables(path: &str) -> Result<DatabasePreview, String> {
     .map_err(|error| error.to_string())?;
     let mut tables = Vec::new();
     for name in names.into_iter().take(MAX_TABLES) {
-        let rows: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {}", quote(&name)))
+        let count = format!("SELECT COUNT(*) FROM {}", quote(&name));
+        let rows: i64 = sqlx::query_scalar(AssertSqlSafe(count))
             .fetch_one(&pool)
             .await
             .unwrap_or(0);
@@ -173,7 +174,8 @@ async fn read_table(path: &str, table: &str) -> Result<TableData, String> {
     let pool = connect(path).await?;
     let name = known_table(&pool, table).await?;
 
-    let info = sqlx::query(&format!("PRAGMA table_info({})", quote(&name)))
+    let pragma = format!("PRAGMA table_info({})", quote(&name));
+    let info = sqlx::query(AssertSqlSafe(pragma))
         .fetch_all(&pool)
         .await
         .map_err(|error| error.to_string())?;
@@ -188,7 +190,7 @@ async fn read_table(path: &str, table: &str) -> Result<TableData, String> {
         .collect::<Vec<_>>();
 
     let query = format!("SELECT * FROM {} LIMIT {}", quote(&name), MAX_ROWS + 1);
-    let raw_rows = sqlx::query(&query)
+    let raw_rows = sqlx::query(AssertSqlSafe(query))
         .fetch_all(&pool)
         .await
         .map_err(|error| error.to_string())?;
@@ -247,11 +249,13 @@ mod tests {
             .connect_with(options)
             .await
             .unwrap();
-        sqlx::query("CREATE TABLE productos(id INTEGER PRIMARY KEY, nombre TEXT, precio REAL)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO productos VALUES (1, 'Café', 18000.5)")
+        sqlx::query(
+            r#"CREATE TABLE [mis "productos"](id INTEGER PRIMARY KEY, nombre TEXT, precio REAL)"#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(r#"INSERT INTO [mis "productos"] VALUES (1, 'Café', 18000.5)"#)
             .execute(&pool)
             .await
             .unwrap();
@@ -260,10 +264,10 @@ mod tests {
         let path = path.to_str().unwrap();
         let preview = list_tables(path).await.unwrap();
         assert_eq!(preview.tables.len(), 1);
-        assert_eq!(preview.tables[0].name, "productos");
+        assert_eq!(preview.tables[0].name, "mis \"productos\"");
         assert_eq!(preview.tables[0].rows, 1);
 
-        let table = read_table(path, "productos").await.unwrap();
+        let table = read_table(path, "mis \"productos\"").await.unwrap();
         assert_eq!(table.columns.len(), 3);
         assert!(table.columns[0].primary_key);
         assert_eq!(table.rows[0], vec!["1", "Café", "18000.5"]);

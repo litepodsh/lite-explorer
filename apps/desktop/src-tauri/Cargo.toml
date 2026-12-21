@@ -27,22 +27,23 @@ serde_yaml = "0.9"
 toml = "0.8"
 base64 = "0.22"
 libc = "0.2"
-sqlx = { version = "0.8.6", default-features = false, features = [
-  "runtime-tokio-rustls",
+sqlx = { version = "0.9.1", default-features = false, features = [
+  "runtime-tokio",
   "sqlite",
   "migrate",
   "macros",
 ] }
-duckdb = { version = "1.10506", default-features = false, features = ["bundled"] }
+duckdb = { version = "1.10506.1", default-features = false, features = ["bundled"] }
 tauri-plugin-dialog = "2"
 aws-sdk-s3 = { version = "1.146", default-features = false, features = [
   "rt-tokio",
   "default-https-client",
   "http-1x",
 ] }
-opendal = { version = "0.59.3", default-features = false, features = [
+opendal = { version = "0.60", default-features = false, features = [
   "services-azblob",
   "services-gdrive",
+  "reqsign-rustcrypto",
   "http-transport-reqwest-rustls",
   "executors-tokio",
 ] }
@@ -59,13 +60,13 @@ trash = "5.2.9"
 dunce = "1"
 mdns-sd = { version = "0.21", default-features = false, features = ["async"] }
 if-addrs = "0.15"
-russh = { version = "0.65", features = ["des"] }
+russh = { version = "0.65.4", features = ["des"] }
 russh-sftp = "3"
 suppaftp = { version = "12", features = ["deprecated", "tokio-rustls-aws-lc-rs"] }
 sha2 = "0.11.0"
 rustls-native-certs = "0.8.4"
 tauri-plugin-drag = "2"
-calamine = { version = "0.36.1", features = ["dates"] }
+calamine = { version = "0.39", features = ["dates"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # Batch rename: regex steps and accent stripping.
 regex = "1"
@@ -223,7 +224,7 @@ gdk-pixbuf = "0.18"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-process = "2"
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14.1"
 
 # Windows drag from a network share used to abort the app: `drag` 2.1.1 canonicalizes
 # absolute paths into verbatim `\\?\` paths, which `ILCreateFromPathW` rejects, and the

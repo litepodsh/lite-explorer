@@ -78,16 +78,14 @@ pub async fn sync_system_locations(
         .map(|location| location.path.as_str())
         .collect();
     if !volume_paths.is_empty() {
-        let placeholders = std::iter::repeat_n("?", volume_paths.len())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let sql =
-            format!("DELETE FROM locations WHERE kind IN ('volume', 'hfs-volume', 'wsl-volume') AND path NOT IN ({placeholders})");
-        let mut query = sqlx::query(&sql);
-        for path in &volume_paths {
-            query = query.bind(path);
+        let mut query = sqlx::QueryBuilder::new(
+            "DELETE FROM locations WHERE kind IN ('volume', 'hfs-volume', 'wsl-volume') AND path NOT IN (",
+        );
+        let mut paths = query.separated(", ");
+        for path in volume_paths {
+            paths.push_bind(path);
         }
-        query.execute(&mut *transaction).await?;
+        query.push(")").build().execute(&mut *transaction).await?;
     }
     transaction.commit().await
 }
@@ -123,6 +121,24 @@ pub async fn apply_migrations(pool: &SqlitePool) -> Result<(), sqlx::migrate::Mi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn sync_keeps_mounted_volumes_and_removes_disconnected_ones() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        apply_migrations(&pool).await.unwrap();
+        let volumes = ["old", "user's disk", "a, b"].map(|path| Location {
+            name: path.into(),
+            path: path.into(),
+            kind: "volume".into(),
+        });
+        sync_system_locations(&pool, &volumes).await.unwrap();
+        sync_system_locations(&pool, &volumes[1..]).await.unwrap();
+        let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM locations ORDER BY position")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(paths, ["user's disk", "a, b"]);
+    }
 
     #[test]
     fn migration_handles_an_existing_locations_table() {

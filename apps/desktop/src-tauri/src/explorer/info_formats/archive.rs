@@ -192,7 +192,7 @@ mod tests {
         zip.add_directory("docs/", options).unwrap();
         zip.start_file("docs/a.txt", options).unwrap();
         zip.write_all(&[b'a'; 1000]).unwrap();
-        zip.set_comment("Backup de marzo");
+        zip.set_comment("Backup de marzo").unwrap();
         let mut bytes = zip.finish().unwrap().into_inner();
         mark_encrypted(&mut bytes);
         let found = rows_for(&bytes, "backup.zip", "Archive");
