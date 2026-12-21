@@ -9,6 +9,17 @@ in `assets/`, so a release can show screenshots.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-20
+
+### Added
+
+- Open the disk usage map from the toolbar to find large files and folders. Click a folder to explore it on the map or double-click to open it in list view.
+
+### Fixed
+
+- Selected rows now stay highlighted across alternating row colors in both Litepod themes.
+- The terminal prefers installed Nerd Fonts for prompt icons.
+
 ## [0.1.14] - 2026-09-21
 
 ### Fixed
