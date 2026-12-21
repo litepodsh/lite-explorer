@@ -10,14 +10,19 @@
     totalBytes,
     height = 320,
     onEnter,
+    onOpen,
+    onContextMenu,
+    selectedPaths,
   }: {
     entries: TreemapEntry[];
     restBytes: number;
     restHasHidden: boolean;
     totalBytes: number;
     height?: number;
-    /** Fired when a folder tile is clicked. File tiles are not clickable. */
-    onEnter: (entry: TreemapEntry) => void;
+    onEnter: (entry: TreemapEntry, event: MouseEvent) => void;
+    onOpen?: (entry: TreemapEntry) => void;
+    onContextMenu?: (entry: TreemapEntry) => void;
+    selectedPaths?: Set<string>;
   } = $props();
 
   const REST_ID = "\u0000rest";
@@ -61,20 +66,25 @@
     {@const showName = w > 54 && h > 30}
     {@const showSize = showName && h > 46}
     {@const showShare = showSize && h > 62 && w > 96}
-    {#if entry?.is_dir}
+    {#if entry && (entry.is_dir || onOpen)}
+      {@const action = entry.is_dir ? "Look inside" : "Select file"}
       {@const heat = tileHeat(entry.bytes, largest)}
       <button
         type="button"
-        class="tile tile-folder"
-        class:tile-hot={heat > 0.55}
+        class="tile"
+        class:tile-folder={entry.is_dir}
+        aria-pressed={selectedPaths?.has(entry.path)}
+        class:tile-hot={showName && heat > 0.55}
         style:left="{tile.x}px"
         style:top="{tile.y}px"
         style:width="{w}px"
         style:height="{h}px"
-        style:background={fill(entry, heat)}
-        title="{entry.path}&#10;{formatSize(entry.bytes)} · {share(entry.bytes)}&#10;Click to look inside"
-        aria-label="{entry.name}, {formatSize(entry.bytes)}. Look inside"
-        onclick={() => onEnter(entry)}>
+        style:background-color={fill(entry, heat)}
+        title="{entry.path}&#10;{formatSize(entry.bytes)} · {share(entry.bytes)}&#10;{action}{onOpen ? " · Double-click to open" : ""}"
+        aria-label="{entry.name}, {formatSize(entry.bytes)}. {action}"
+        onclick={(event) => onEnter(entry, event)}
+        ondblclick={(event) => { if (!event.shiftKey) onOpen?.(entry); }}
+        oncontextmenu={() => onContextMenu?.(entry)}>
         {#if showName}
           <span class="tile-name">{entry.name}</span>
           {#if showSize}<span class="tile-size"
@@ -87,12 +97,12 @@
       <div
         role="img"
         class="tile"
-        class:tile-hot={heat > 0.55}
+        class:tile-hot={showName && heat > 0.55}
         style:left="{tile.x}px"
         style:top="{tile.y}px"
         style:width="{w}px"
         style:height="{h}px"
-        style:background={fill(entry, heat)}
+        style:background-color={fill(entry, heat)}
         title="{entry.path}&#10;{formatSize(entry.bytes)} · {share(entry.bytes)}"
         aria-label="{entry.name}, {formatSize(entry.bytes)}">
         {#if showName}
@@ -133,7 +143,9 @@
     justify-content: flex-end;
     gap: 2px;
     overflow: hidden;
-    padding: 7px 9px;
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
     border: 0;
     border-radius: 8px;
     color: var(--app-fg);
@@ -150,7 +162,8 @@
       filter 150ms ease;
   }
   .tile-hot {
-    color: var(--app-accent-fg);
+    color: white;
+    background-image: linear-gradient(to top, rgb(0 0 0 / 55%), rgb(0 0 0 / 42%) 36px, transparent 84px);
   }
   .tile-rest {
     background: var(--app-surface-raised);
@@ -159,12 +172,21 @@
   .tile-folder {
     cursor: zoom-in;
   }
-  .tile-folder:hover {
+  button.tile:hover {
     filter: brightness(1.14);
   }
-  .tile-folder:focus-visible {
+  button.tile[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--app-fg), inset 0 0 0 4px var(--app-surface);
+  }
+  button.tile:focus-visible {
     outline: 2px solid var(--app-fg);
     outline-offset: -2px;
+  }
+  .tile-name, .tile-size {
+    margin-inline: 9px;
+  }
+  .tile > :last-child {
+    margin-bottom: 7px;
   }
   .tile-name {
     overflow: hidden;
@@ -181,12 +203,11 @@
     font-family: var(--app-font-mono);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    opacity: 0.85;
     white-space: nowrap;
   }
   .tile-size i {
     font-style: normal;
-    opacity: 0.7;
+    opacity: 0.9;
   }
   @keyframes tile-in {
     from {

@@ -6,7 +6,7 @@ import { OVERVIEW } from "#lib/tabs/tabs.js";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), Channel: class {} }));
 vi.mock("#lib/settings/settings.svelte.js", () => ({
-  settings: { current: { previewOpenByDefault: false, automaticSizesInHome: false } },
+  settings: { current: { previewOpenByDefault: false, automaticSizesInHome: false, automaticSizePaths: [] } },
 }));
 
 function pane(name = "files") {
@@ -80,5 +80,48 @@ describe("navigation", () => {
     await controller.loadLocation(recents);
     expect(controller.listing).toBe(false);
     expect(controller.listingError).toContain("Could not read recents");
+  });
+});
+
+describe("disk usage map", () => {
+  it("measures missing sizes once, keeps the map when entering a folder and cancels the old scan", async () => {
+    const controller = pane();
+    const folder = { ...entry, name: "Docs", path: "/tmp/files/Docs", is_directory: true };
+    controller.entries = [folder];
+    vi.mocked(invoke).mockImplementation(async (command) =>
+      command === "read_directory" ? [{ ...folder, path: folder.path + "/Child" }] : undefined,
+    );
+    controller.showMap();
+    controller.showMap();
+    expect(controller.viewMode).toBe("map");
+    expect(controller.keyboardView()).toBe("list");
+    controller.openEntry(folder);
+    await controller.loadLocation(controller.tabs.active.location);
+    expect(controller.viewMode).toBe("map");
+    const scans = vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "scan_directory_sizes");
+    expect(scans.map(([, args]) => args)).toEqual([
+      expect.objectContaining({ path: "/tmp/files" }),
+      expect.objectContaining({ path: folder.path }),
+    ]);
+    expect(invoke).toHaveBeenCalledWith("cancel_directory_size_scan", expect.anything());
+  });
+
+  it("uses measured sizes and falls back to the list for search and non-folder locations", () => {
+    const controller = pane();
+    controller.entries = [{ ...entry, size: 42 }];
+    controller.showMap();
+    expect(controller.viewMode).toBe("map");
+    controller.searchQuery = "file";
+    expect(controller.viewMode).toBe("list");
+    controller.searchQuery = "";
+    expect(controller.viewMode).toBe("map");
+    controller.tabs.navigate({ name: "Share", path: "smb://server/share", kind: "folder" });
+    controller.entries = [{ ...entry, is_directory: true }];
+    controller.showMap();
+    expect(controller.viewMode).toBe("list");
+    controller.tabs.navigate(OVERVIEW);
+    expect(controller.canShowMap).toBe(false);
+    expect(controller.viewMode).toBe("list");
+    expect(invoke).not.toHaveBeenCalled();
   });
 });

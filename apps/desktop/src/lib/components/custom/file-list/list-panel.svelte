@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { isPartialDownload, stripPartialSuffix, type DownloadSnapshot } from "#lib/transfers/download-progress.js";
   import { fileDownloads } from "#lib/transfers/download-progress.svelte.js";
-  import { tick, untrack } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { get } from "svelte/store";
   import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
   import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
@@ -34,6 +34,7 @@
   let {
     entries = [],
     view = "list",
+    map,
     showHidden = false,
     selectedPaths = new Set<string>(),
     focusPath = "",
@@ -69,6 +70,7 @@
     entries?: DirectoryEntry[];
     onFilesChanged?: () => void;
     view?: "list" | "grid";
+    map?: Snippet;
     showHidden?: boolean;
     selectedPaths?: Set<string>;
     /** Entry keyboard navigation moves from. */
@@ -116,7 +118,7 @@
 
   // Each folder opens with the sort last chosen in it.
   $effect.pre(() => {
-    const saved = loadFolderSort(sortKey);
+    const saved = map ? { column: "size", dir: "desc" } as const : loadFolderSort(sortKey);
     sortColumn = saved?.column ?? "name";
     sortDir = saved?.dir ?? "asc";
   });
@@ -128,7 +130,7 @@
       sortColumn = column;
       sortDir = "asc";
     }
-    saveFolderSort(sortKey, { column, dir: sortDir });
+    if (!map) saveFolderSort(sortKey, { column, dir: sortDir });
   }
 
   let columns = $state<ListColumn[]>([...DEFAULT_COLUMNS]);
@@ -142,11 +144,11 @@
     return value == null ? "—" : formatDate(value);
   }
   let cancelColumnDrag = () => {};
-  $effect.pre(() => { columns = loadColumns(sortKey); });
+  $effect.pre(() => { columns = map ? ["name", "size"] : loadColumns(sortKey); });
   $effect(() => () => cancelColumnDrag());
   function reorderColumn(from: ListColumn, to: ListColumn) {
     columns = moveColumn(columns, from, to);
-    saveColumns(sortKey, columns);
+    if (!map) saveColumns(sortKey, columns);
   }
   function startColumnDrag(event: PointerEvent, column: ListColumn) {
     const header = (event.currentTarget as HTMLElement).closest<HTMLElement>("[data-list-column]");
@@ -273,7 +275,7 @@
       activeDownloads ?? undefined,
       partialDownloads ?? undefined,
       staleDownloads ?? undefined,
-      settings.current.foldersFirst,
+      !map && settings.current.foldersFirst,
     );
     return lastOrder.shown;
   });
@@ -283,7 +285,7 @@
   const expanded = new SvelteSet<string>();
   const childListings = new SvelteMap<string, DirectoryEntry[]>();
   const loadingFolders = new SvelteSet<string>();
-  let treeMode = $derived(tree && view === "list" && !previewing);
+  let treeMode = $derived(tree && view === "list" && !map && !previewing);
 
   function canExpand(entry: DirectoryEntry): boolean {
     return treeMode && entry.is_directory && entry.relative_path == null && entry.inner_path == null &&
@@ -333,6 +335,7 @@
 
   // The listing reloaded (a file changed, an operation finished): refresh open folders too.
   $effect(() => {
+    if (!treeMode) return;
     void entries;
     untrack(() => {
       for (const path of expanded) void loadChildren(path);
@@ -621,7 +624,7 @@
       sort: (column: SortColumn, dir: SortDir) => {
         sortColumn = column;
         sortDir = dir;
-        saveFolderSort(sortKey, { column, dir });
+        if (!map) saveFolderSort(sortKey, { column, dir });
       },
     });
   });
@@ -736,11 +739,14 @@
 <div class="relative flex min-h-0 min-w-0 flex-1">
 <Resizable.PaneGroup direction="horizontal" class="min-h-0 min-w-0 flex-1">
   <Resizable.Pane id="file-list" order={1} minSize={30}>
+    <div class="flex h-full min-h-0 flex-col">
+    {@render map?.()}
     <div
+      style:--content-overlap={map ? "0px" : undefined}
       role={view === "list" ? "grid" : undefined}
       aria-multiselectable={view === "list" ? "true" : undefined}
       aria-rowcount={view === "list" ? visibleEntries.length + 1 : undefined}
-      class="relative flex h-full min-h-0 min-w-0 flex-col text-left">
+      class="relative flex min-h-0 min-w-0 flex-1 flex-col text-left">
       {#snippet sortIcon(column: SortColumn)}
         {#if sortColumn === column}
           {#if sortDir === "asc"}<ArrowUpIcon class="size-3" />{:else}<ArrowDownIcon class="size-3" />{/if}
@@ -895,6 +901,7 @@
           </div>
         {/if}
       </div>
+    </div>
     </div>
   </Resizable.Pane>
 </Resizable.PaneGroup>

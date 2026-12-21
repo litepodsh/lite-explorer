@@ -12,6 +12,7 @@
   import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import Columns2Icon from "@lucide/svelte/icons/columns-2";
+  import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import Grid2X2Icon from "@lucide/svelte/icons/grid-2x2";
   import ListIcon from "@lucide/svelte/icons/list";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
@@ -931,6 +932,13 @@
       },
     })),
 
+    ...activeController.canShowMap ? [{
+      id: "view.map",
+      title: "Disk Usage Map",
+      keywords: ["treemap", "heatmap", "mapa", "espacio"],
+      shortcut: "",
+      run: () => activeController.showMap(),
+    }] : [],
     ...activeController.canCalculateSizes || activeController.sizeScanning
       ? [
         {
@@ -1304,6 +1312,9 @@
           <div class="toolbar-group">
             <button aria-label="List view" aria-pressed={activeController.viewMode === "list"} onclick={() => activeController.tabs.update({ viewMode: "list" })}><ListIcon /></button>
             <button aria-label="Icon view" aria-pressed={activeController.viewMode === "grid"} onclick={() => activeController.tabs.update({ viewMode: "grid" })}><Grid2X2Icon /></button>
+            {#if activeController.canShowMap}
+              <button aria-label="Disk usage map" title="Disk usage map" aria-pressed={activeController.viewMode === "map"} onclick={() => activeController.showMap()}><LayoutDashboardIcon /></button>
+            {/if}
           </div>
           {#if activeController.viewMode === "grid"}
             <div class="toolbar-group toolbar-zoom px-2" aria-label="Icon size">

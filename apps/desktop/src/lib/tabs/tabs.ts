@@ -1,7 +1,7 @@
 import { EMPTY_SELECTION, type Selection } from "../selection/selection.js";
 
 export type Location = { name: string; path: string; kind: string };
-export type ViewMode = "list" | "grid";
+export type ViewMode = "list" | "grid" | "map";
 
 export type Tab = {
   id: string;

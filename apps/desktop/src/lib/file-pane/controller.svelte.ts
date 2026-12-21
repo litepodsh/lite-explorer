@@ -305,8 +305,25 @@ export class FilePaneController {
     new Map(this.entries.map((entry, i) => [entry.path, i] as [string, number])),
   );
 
+  get canShowMap() {
+    return this.canCalculateSizes && !networkStatus.mountFor(this.listingPath);
+  }
+
   get viewMode() {
-    return this.tabs.active.viewMode;
+    const mode = this.tabs.active.viewMode;
+    return mode === "map" && !this.canShowMap ? "list" : mode;
+  }
+
+  get listView() {
+    return this.viewMode === "grid" ? "grid" : "list";
+  }
+
+  showMap() {
+    if (!this.canShowMap) return;
+    if (this.viewMode !== "map") this.tabs.update({ viewMode: "map" });
+    if (this.entries.some((entry) => entry.size == null || entry.sizeComplete === false)) {
+      void this.calculateSizes({ preserveSort: true });
+    }
   }
   get canBack() {
     return this.tabs.active.back.length > 0;
@@ -650,6 +667,10 @@ export class FilePaneController {
       !isNetworkPath(location.path) &&
       !networkStatus.mountFor(location.path)
     ) {
+      if (this.viewMode === "map") {
+        this.showMap();
+        return;
+      }
       const home = settings.current.automaticSizesInHome ? await homeDir().catch(() => "") : "";
       if (token !== this.loadToken) return;
       if (shouldCalculateSizes(location.path, home, settings.current)) {
@@ -785,7 +806,12 @@ export class FilePaneController {
     const remote =
       isRemoteLike(path) || isNetworkPath(path) || Boolean(networkStatus.mountFor(path));
     if (this.isBrowsableFolder() && !remote && !this.listingError && !this.disconnected) {
-      void this.refreshListing(path);
+      const token = this.loadToken;
+      void this.refreshListing(path).then(() => {
+        if (token === this.loadToken && this.viewMode === "map") {
+          void this.calculateSizes({ preserveSort: true });
+        }
+      });
       return;
     }
     this.#listingCache.delete(path);
@@ -1666,7 +1692,7 @@ export class FilePaneController {
   }
 
   keyboardView(): "list" | "grid" {
-    return this.navigator?.view() ?? this.viewMode;
+    return this.navigator?.view() ?? this.listView;
   }
 
   /** Entries in the order keyboard navigation follows: what the mounted list shows. */

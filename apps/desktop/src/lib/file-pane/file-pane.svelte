@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DirectoryMap from "./directory-map.svelte";
   import FileInfoDialog from "#lib/components/custom/preview/file-info-dialog.svelte";
   let infoOpen = $state(false);
   let infoEntry = $state<DirectoryEntry | null>(null);
@@ -171,6 +172,10 @@
 
 <FileInfoDialog bind:open={infoOpen} entry={infoEntry} onChanged={() => void controller.refreshListing(controller.listingPath)} />
 
+{#snippet diskMap()}
+  <DirectoryMap {controller} showHidden={showHiddenFiles} />
+{/snippet}
+
 {#snippet favoriteItem(target: DirectoryEntry)}
   {#if canFavorite(target)}
     {#if favoritePaths.has(target.path)}
@@ -209,7 +214,7 @@
             <ListPanel
               previewing
               entries={incoming.entries}
-              view={controller.viewMode}
+              view={controller.listView}
               {gridZoom}
               {onGridZoom}
               showHidden={showHiddenFiles}
@@ -258,7 +263,7 @@
           <ListPanel
             entries={controller.recentEntries}
             sortKey="recents"
-            view={controller.viewMode}
+            view={controller.listView}
             {gridZoom}
             {onGridZoom}
             showHidden={showHiddenFiles}
@@ -323,13 +328,14 @@
     <ContextMenu.Root bind:open={controller.contextMenuOpen} onOpenChange={(open) => controller.onContextMenuOpenChange(open)}>
       <ContextMenu.Trigger class={`flex min-h-0 min-w-0 flex-1${controller.remoteDropActive ? " remote-drop-active" : ""}`}>
         <ListPanel
+          map={controller.viewMode === "map" ? diskMap : undefined}
           onFilesChanged={() => void controller.refreshListing(controller.listingPath)}
           onNeedDetails={(paths: string[]) => controller.requestDetails(paths)}
           entries={controller.visibleEntries}
           searchQuery={controller.searchMode === "content" ? controller.searchQuery.trim() : ""}
           sortKey={controller.listingPath}
           tree={!controller.searchResults && !controller.remoteListing}
-          view={controller.viewMode}
+          view={controller.listView}
           {gridZoom}
           {onGridZoom}
           showHidden={showHiddenFiles}
