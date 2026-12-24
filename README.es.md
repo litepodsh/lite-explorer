@@ -18,7 +18,64 @@ Hecho con Tauri, SvelteKit y TypeScript.
 
 Lite Explorer es un explorador de archivos de escritorio experimental con un
 diseño familiar inspirado en macOS: navegación rápida, una barra de
-herramientas enfocada y un área de contenido amplia.
+herramientas enfocada y un área de contenido amplia. Su [CLI y servidor MCP
+integrados](#cli-y-mcp-para-agentes) permiten a los agentes consultar archivos
+locales en modo de solo lectura.
+
+## CLI y MCP para agentes
+
+Abre una carpeta local y selecciona **CLI & MCP** junto a **Terminal**, o busca
+`CLI` en la paleta de comandos. Copia un comando listo para ejecutar o elige
+**Agent prompt** para copiar instrucciones con las rutas del ejecutable y la
+carpeta. **Codex MCP** y **MCP JSON** configuran las mismas operaciones por stdio.
+
+El ejecutable de escritorio también funciona como CLI. En la terminal integrada
+de macOS o Linux prueba `"$LITE_EXPLORER" list --root "$PWD"`. En PowerShell usa
+`& $env:LITE_EXPLORER list --root $PWD.Path | Out-String`. Si llamas al ejecutable
+desde otro proceso, puedes mantener la ventana cerrada.
+
+### Instalación automática de la CLI
+
+- **Windows** instala `lite-explorer.exe` en la carpeta `bin` de la aplicación y
+  la añade al `PATH` de tu usuario o del equipo, según el alcance del instalador.
+  La desinstalación retira la entrada añadida por Lite Explorer.
+- **macOS** ofrece un paquete `.pkg` para todo el equipo que crea
+  `/usr/local/bin/lite-explorer`. Con el DMG, copia la app y ábrela una vez.
+- **Linux** incluye `/usr/bin/lite-explorer` en los paquetes DEB y RPM.
+  Guarda la AppImage en su ubicación definitiva y ábrela una vez.
+
+En el primer inicio desde una copia del DMG o una AppImage, la app crea
+`~/.local/bin/lite-explorer` y, si hace falta, añade ese directorio al final
+del `PATH` en el perfil de zsh, bash, fish o sh. Conserva los comandos existentes
+y los perfiles enlazados. Si tu perfil está gestionado, agrega esa ruta a mano
+o usa la ruta absoluta desde **CLI & MCP**. Para deshacer la instalación de
+usuario, elimina el enlace y la línea marcada con `# Lite Explorer`.
+
+Abre una terminal nueva o reinicia el agente para que lea el `PATH` actualizado.
+Prueba estos ejemplos en un proyecto con un README.
+
+```sh
+lite-explorer --help --json
+lite-explorer list --root "$PWD"
+lite-explorer search --root "$PWD" readme
+lite-explorer info --root "$PWD" README.md
+lite-explorer read --root "$PWD" README.md
+```
+
+- Usa una ruta absoluta en `--root` y rutas relativas para los elementos.
+  Escribe `--` antes de los nombres que empiecen con guion. Se incluyen los archivos ocultos.
+- `list [carpeta]` devuelve hasta 200 elementos. Pasa el valor de `nextOffset`
+  a `--offset` hasta recibir `null`. `search <texto> [carpeta]` busca nombres
+  en subcarpetas sin distinguir mayúsculas, hasta 200 coincidencias o 20 000 elementos.
+- `info` devuelve tipo, tamaño y fecha de modificación. `read` permite leer hasta
+  64 KiB de texto UTF-8. Consulta `truncated` al leer y buscar.
+- Los comandos de archivos escriben un objeto JSON en stdout al terminar con éxito
+  (código 0). Los errores se escriben en stderr como JSON (1 si falla la operación,
+  2 si los argumentos son inválidos).
+
+La raíz se aplica a cada ejecución. Un agente con acceso a la terminal puede
+elegir otra raíz. Para fijar una carpeta, dale al cliente solo la conexión MCP
+iniciada con `lite-explorer mcp --root "$PWD"`. Elige una carpeta sin secretos.
 
 ## Lo destacado
 
@@ -58,17 +115,11 @@ montados, qué ocupa tu carpeta personal y tu Papelera.
 
 ## Instalar en macOS
 
-Descarga el DMG universal del último release, ábrelo y arrastra Lite Explorer a
-la carpeta Aplicaciones.
-
-Las builds actuales usan un certificado autofirmado y Apple no las notariza. Si
-macOS bloquea el DMG, haz Control-clic sobre él en Finder, elige **Abrir** y
-luego **Abrir** otra vez. También puedes quitarle el atributo de cuarentena en
-Terminal:
-
-```bash
-xattr -dr com.apple.quarantine "/ruta/a/liteexplorer_0.1.5_universal.dmg"
-```
+Elige la [versión para Apple Silicon o Intel](https://github.com/litepodsh/lite-explorer/releases/latest).
+Para instalar sin privilegios, abre el DMG y arrastra la app a `~/Applications`.
+Para instalar para todos los usuarios, usa el PKG con permisos de administrador.
+La app usa un certificado autofirmado. El PKG no está firmado y Apple no ha
+notarizado estas descargas.
 
 ## Desarrollo
 

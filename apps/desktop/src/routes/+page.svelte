@@ -25,7 +25,7 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import TerminalIcon from "@lucide/svelte/icons/terminal";
   import PlugIcon from "@lucide/svelte/icons/plug";
-  import McpSetup from "#lib/terminal/mcp-setup.svelte";
+  import AgentSetup from "#lib/terminal/agent-setup.svelte";
   import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
   import FinderSearch from "#lib/components/custom/finder-search.svelte";
   import PathBar from "#lib/components/custom/path-bar/path-bar.svelte";
@@ -198,7 +198,7 @@
   let terminalDirectory = $state<string | null>(null);
   let terminalButton: HTMLButtonElement;
   let TerminalPanel = $state<typeof import("#lib/terminal/terminal-panel.svelte").default>();
-  let mcpOpen = $state(false);
+  let agentSetupOpen = $state(false);
   const localFolder = $derived(activeController.isBrowsableFolder() && !activeController.listingError &&
     !activeController.remoteListing && !isNetworkPath(headerPath) && !activeController.disconnected ? headerPath : null);
 
@@ -932,6 +932,13 @@
       },
     })),
 
+    {
+      id: "app.agentSetup",
+      title: "Set Up CLI and MCP for Agents…",
+      keywords: ["lite-explorer", "codex", "terminal", "agent", "agentes"],
+      shortcut: "",
+      run: () => { agentSetupOpen = true; },
+    },
     ...activeController.canShowMap ? [{
       id: "view.map",
       title: "Disk Usage Map",
@@ -1453,13 +1460,13 @@
           <button type="button" bind:this={terminalButton} aria-pressed={terminalOpen} title="Toggle integrated terminal" onclick={toggleTerminal}>
             <TerminalIcon /> Terminal
           </button>
-          <button type="button" aria-haspopup="dialog" title="MCP server setup" onclick={() => mcpOpen = true}>
-            <PlugIcon /> MCP
+          <button type="button" aria-haspopup="dialog" title="Set up CLI and MCP for agents" onclick={() => agentSetupOpen = true}>
+            <PlugIcon /> CLI &amp; MCP
           </button>
         </div>
       {/snippet}
     </ActivityDrawer>
-    {#if mcpOpen}<McpSetup bind:open={mcpOpen} initialFolder={localFolder} windows={platform === "windows"} />{/if}
+    {#if agentSetupOpen}<AgentSetup bind:open={agentSetupOpen} initialFolder={localFolder} windows={platform === "windows"} />{/if}
 
     <TransferToast jobs={jobs} />
 

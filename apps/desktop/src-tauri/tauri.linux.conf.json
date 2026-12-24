@@ -11,5 +11,19 @@
         "decorations": false
       }
     ]
+  },
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/bin/lite-explorer": "installers/lite-explorer"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/bin/lite-explorer": "installers/lite-explorer"
+        }
+      }
+    }
   }
 }

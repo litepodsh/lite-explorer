@@ -7,7 +7,7 @@ import Eyebrow from '../components/ui/Eyebrow.astro';
 import Icon from '../components/ui/Icon.astro';
 import Kbd from '../components/ui/Kbd.astro';
 import Panel from '../components/ui/Panel.astro';
-import { faq, featureList, highlights, keys, preview, site, stats, legal } from '../lib/content';
+import { cliInstall, faq, featureList, highlights, keys, preview, site, stats, legal } from '../lib/content';
 
 const origin = Astro.site ?? new URL(site.url);
 const abs = (path: string) => new URL(path, origin).href;
@@ -243,7 +243,7 @@ const inner = 'mx-auto w-full max-w-[1080px]';
 						<Eyebrow class="mb-3">Install</Eyebrow>
 						<h2 class="text-[clamp(1.8rem,3.2vw,2.6rem)]">Download Lite Explorer for free.</h2>
 						<p class="mt-4 leading-[1.65] text-muted">
-							Grab the build for your platform from the latest release. It is open source under the {site.license} license.
+							Each download includes the read-only CLI and MCP server. In a new terminal, run <code>lite-explorer --help --json</code> or open <strong>CLI &amp; MCP</strong> in the app.
 						</p>
 					</div>
 					<div class="grid gap-4 md:grid-cols-3">
@@ -253,13 +253,7 @@ const inner = 'mx-auto w-full max-w-[1080px]';
 									<Button href={site.download} variant="ghost" size="sm" target="_blank" rel="noreferrer" class="w-full">
 										Download for {platform}
 									</Button>
-									{platform === 'macOS' && (
-										<p class="m-0 mt-4 text-[13px] leading-[1.6] text-muted">
-											Open the universal DMG and drag the app to Applications. If macOS blocks it,
-											Control-click the DMG, choose <strong class="text-foreground-soft">Open</strong>,
-											then <strong class="text-foreground-soft">Open</strong> again.
-										</p>
-									)}
+									<p class="m-0 mt-4 text-[13px] leading-[1.6] text-muted">{cliInstall[platform]}</p>
 								</Panel>
 							))
 						}

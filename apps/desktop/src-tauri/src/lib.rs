@@ -7,6 +7,7 @@ mod remote;
 mod search;
 mod system;
 
+pub use app::cli::run_cli;
 pub(crate) use app::db::Database;
 pub(crate) use explorer::entries::{epoch_millis, single_entry, unique_name, DirectoryEntry};
 pub(crate) use explorer::paths::{now_secs, Location};
@@ -48,6 +49,8 @@ pub fn run() {
     };
     builder
         .setup(|app| {
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            app::cli::install_user_cli(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window);
                 paint_black(&window);
@@ -104,7 +107,7 @@ pub fn run() {
         .invoke_handler(app::analytics::with_usage_events(tauri::generate_handler![
             app::general::os_detection,
             app::general::is_hyprland,
-            app::mcp::mcp_executable,
+            app::cli::agent_executable,
             app::terminal::terminal_start,
             app::terminal::terminal_output_ready,
             app::terminal::terminal_write,

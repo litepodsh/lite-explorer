@@ -11,5 +11,10 @@
         "decorations": false
       }
     ]
+  },
+  "bundle": {
+    "resources": {
+      "resources/lite-explorer.exe": "bin/lite-explorer.exe"
+    }
   }
 }

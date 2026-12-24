@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { faq, featureList, highlights, keys, legal, preview, site } from "../lib/content";
+import { cliInstall, faq, featureList, highlights, keys, legal, preview, site } from "../lib/content";
 
 export const prerender = true;
 
@@ -31,7 +31,20 @@ ${keys.map((k) => `- ${k.combo.join(" ")}: ${k.label}`).join("\n")}
 
 ## Install
 
-Download the build for your platform from ${site.download}. On macOS, open the universal DMG and drag Lite Explorer to Applications. Builds use a self-signed certificate and are not notarized by Apple: if macOS blocks the DMG, Control-click it, choose Open, then Open again.
+Download the build for your platform from ${site.download}.
+
+${site.platforms.map((platform) => `- ${platform} — ${cliInstall[platform]}`).join("\n")}
+
+## CLI and MCP for agents
+
+Run lite-explorer --help --json after restarting your shell. Use an absolute --root and relative item paths.
+Read-only commands emit one JSON object on stdout. Errors go to stderr with exit 1 for operation failures or 2 for usage errors.
+
+- lite-explorer list --root "$PWD" [folder] [--offset N] returns 200 entries per page. Use nextOffset until null.
+- lite-explorer search --root "$PWD" <query> [folder] matches names ignoring case. Check truncated.
+- lite-explorer info --root "$PWD" <path> returns metadata.
+- lite-explorer read --root "$PWD" <file> returns up to 64 KiB of UTF-8 text. Check truncated.
+- lite-explorer mcp --root "$PWD" serves the same four tools over stdio. The folder can include hidden files.
 
 ## FAQ
 

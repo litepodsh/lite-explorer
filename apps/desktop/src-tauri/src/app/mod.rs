@@ -1,4 +1,6 @@
+pub(crate) mod agent_files;
 pub(crate) mod analytics;
+pub(crate) mod cli;
 pub(crate) mod db;
 pub(crate) mod download_progress;
 pub(crate) mod error;

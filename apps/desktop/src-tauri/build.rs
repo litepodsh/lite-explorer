@@ -15,6 +15,21 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=CoreMedia");
         println!("cargo:rustc-link-lib=framework=CoreGraphics");
     }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rerun-if-changed=installers/windows-cli.rs");
+        std::fs::create_dir_all("resources").unwrap();
+        let status = std::process::Command::new(std::env::var_os("RUSTC").unwrap())
+            .args(["--edition=2021", "-O", "--target"])
+            .arg(std::env::var_os("TARGET").unwrap())
+            .args([
+                "installers/windows-cli.rs",
+                "-o",
+                "resources/lite-explorer.exe",
+            ])
+            .status()
+            .expect("build Windows CLI launcher");
+        assert!(status.success(), "Windows CLI launcher build failed");
+    }
     tauri_build::build()
 }
 

@@ -9,6 +9,13 @@ in `assets/`, so a release can show screenshots.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-24
+
+### Added
+
+- Install `lite-explorer` automatically for your account or the whole machine. Windows supports both scopes, macOS adds a system-wide PKG and Linux packages include the command. DMG copies and AppImages set up the user command on first launch.
+- Use the built-in CLI to list, search, inspect and read local files as JSON. Open **CLI & MCP** next to Terminal to copy commands, agent instructions or MCP settings.
+
 ## [0.3.2] - 2026-12-20
 
 ### Added

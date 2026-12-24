@@ -6,13 +6,13 @@ export const site = {
   version: `v${appVersion}`,
   stack: "Tauri 2 · SvelteKit · TypeScript",
   license: "MIT",
-  platforms: ["macOS", "Linux", "Windows"],
+  platforms: ["macOS", "Linux", "Windows"] as const,
   url: "https://explorer.litepod.sh",
   repo: "https://github.com/litepodsh/lite-explorer",
   changelog: "https://github.com/litepodsh/lite-explorer/blob/main/changelog/CHANGELOG.md",
   roadmap: "https://github.com/litepodsh/lite-explorer/blob/main/ROADMAP.md",
   description:
-    "Lite Explorer is a free, open-source file manager for macOS, Windows and Linux with tabs, split panes, a command palette, content search, archive support and full keyboard control.",
+    "Lite Explorer is a free, open-source file manager for macOS, Windows and Linux with tabs, split panes, content search, keyboard controls and a built-in CLI and MCP server for agents.",
   ogImage: "/og-image.png",
   ogImageAlt:
     "Lite Explorer overview screen showing disk capacity, volumes and what is using space in the home folder",
@@ -85,10 +85,10 @@ export const highlights = [
     body: "Copy, cut, paste, rename, move to Trash, permanent delete. Favorites with drag-to-reorder, multi-select, and a transfer clipboard that holds your queue.",
   },
   {
-    tag: "System",
+    tag: "Agents",
     icon: "cpu",
-    title: "Native where it counts",
-    body: "A Tauri 2 shell over a SvelteKit interface. Small binary, native menus, a real title bar, and updates delivered in place.",
+    title: "A built-in CLI for agents",
+    body: "Pick a folder and open CLI & MCP to copy a command or instructions for your agent. List files, search by name, inspect metadata and read text as JSON, even with the window closed.",
   },
 ];
 
@@ -109,6 +109,7 @@ export const stats = [
 ];
 
 export const featureList = [
+  "Read-only CLI and MCP server for agents. Run lite-explorer --help --json to discover commands and limits.",
   "Collapsible, resizable sidebar with favorites, locations and tags",
   "Tabs and split panes for side-by-side browsing",
   "Command palette (Shift+Cmd+P) for commands, folders and recent places",
@@ -129,7 +130,21 @@ export const preview = [
   "Images",
 ];
 
+export const cliInstall = {
+  macOS: "Choose the DMG for your chip, copy the app to Applications and open it once for your account. The PKG installs the CLI for everyone in /usr/local/bin.",
+  Linux: "DEB and RPM install the CLI in /usr/bin. For a personal install, save the AppImage where you plan to keep it and launch it once.",
+  Windows: "Choose your account or all users in Setup. The installer adds the CLI to the matching PATH. Installing for everyone requires administrator access.",
+};
+
 export const faq = [
+  {
+    q: "How can an AI agent use Lite Explorer?",
+    a: 'Open a new terminal or restart the agent, then run lite-explorer --help --json. Try lite-explorer list --root "$PWD" in bash or zsh. Use relative paths for list, search, info and read. Each returns JSON. Open CLI & MCP beside Terminal to copy the agent prompt or MCP settings with the full executable path. An agent with shell access can choose another root. For a fixed folder, give it only the MCP connection.',
+  },
+  {
+    q: "What changes in my shell?",
+    a: "On first launch, a DMG copy or AppImage links lite-explorer in ~/.local/bin and adds that folder to PATH in your shell profile if needed. Existing commands and symlinked profiles are left alone. Windows Setup removes its PATH entry on uninstall.",
+  },
   {
     q: "What is Lite Explorer?",
     a: "Lite Explorer is a free, open-source file manager (file explorer) for macOS, Windows and Linux. It has a macOS Finder-inspired layout with a collapsible sidebar, tabs, split panes, a command palette, content search and full keyboard control. It is built with Tauri 2, SvelteKit and TypeScript.",
@@ -144,7 +159,7 @@ export const faq = [
   },
   {
     q: "How do I install Lite Explorer on macOS?",
-    a: "Download the universal DMG from the latest release, open it and drag Lite Explorer to the Applications folder. Current builds use a self-signed certificate and are not notarized by Apple, so if macOS blocks the DMG, Control-click it in Finder, choose Open, then choose Open again. Alternatively, remove the quarantine attribute in Terminal with xattr -dr com.apple.quarantine followed by the path to the DMG.",
+    a: `${cliInstall.macOS} The app is self-signed, the PKG is unsigned and Apple has not notarized these downloads.`,
   },
   {
     q: "Does Lite Explorer have keyboard shortcuts or Vim keys?",

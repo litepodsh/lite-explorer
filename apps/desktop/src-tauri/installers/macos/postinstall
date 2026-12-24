@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+bin="${3%/}/usr/local/bin"
+target=/Applications/liteexplorer.app/Contents/MacOS/liteexplorer
+mkdir -p "$bin"
+link="$bin/lite-explorer"
+if [ -e "$link" ] || [ -L "$link" ]; then
+    [ "$(readlink "$link")" = "$target" ] || echo "Keeping existing $link" >&2
+else
+    ln -s "$target" "$link"
+fi

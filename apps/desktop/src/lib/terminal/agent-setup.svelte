@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agentConfiguration, formats } from "./agent-config.js";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open as choosePath } from "@tauri-apps/plugin-dialog";
@@ -14,23 +15,14 @@
 
   let executable = $state("");
   let folder = $state<string | null>(null);
-  let format = $state<"command" | "json">("command");
+  let format = $state<typeof formats[number]>("CLI");
   let feedback = $state("");
   let error = $state("");
-  const args = $derived(["mcp", "--root", folder ?? ""]);
-  const configuration = $derived(executable && folder ? (
-    format === "command"
-      ? `codex mcp add lite-explorer -- ${[executable, ...args].map(quote).join(" ")}`
-      : JSON.stringify({ mcpServers: { "lite-explorer": { command: executable, args } } }, null, 2)
-  ) : "");
-
-  function quote(value: string) {
-    return `'${windows ? value.replace(/['‘’]/g, "$&$&") : value.replaceAll("'", "'\\''")}'`;
-  }
+  const configuration = $derived(agentConfiguration(format, executable, folder, windows));
 
   onMount(() => {
     folder = initialFolder;
-    void invoke<string>("mcp_executable").then((path) => executable = path).catch((reason: unknown) => error = String(reason));
+    void invoke<string>("agent_executable").then((path) => executable = path).catch((reason: unknown) => error = String(reason));
   });
 
   async function chooseFolder() {
@@ -56,8 +48,13 @@
   }
 </script>
 
-<DialogShell bind:open title="Lite Explorer MCP" description="Share a local folder with an MCP client for read-only file access." width={530}>
+<DialogShell bind:open title="CLI &amp; MCP for agents" description="List, search, inspect and read files in a local folder. Hidden files are included." width={530}>
   <div class="setup">
+    <div class="formats" aria-label="Setup format" role="group">
+      {#each formats as option}
+        <button type="button" aria-pressed={format === option} onclick={() => { format = option; feedback = ""; }}>{option}</button>
+      {/each}
+    </div>
     <div class="folder-row">
       <div class="folder">
         <span>Shared folder</span>
@@ -65,20 +62,26 @@
       </div>
       <DialogButton onclick={chooseFolder}>Choose folder</DialogButton>
     </div>
-    <div class="formats" aria-label="Configuration format" role="group">
-      <button type="button" aria-pressed={format === "command"} onclick={() => { format = "command"; feedback = ""; }}>Codex command</button>
-      <button type="button" aria-pressed={format === "json"} onclick={() => { format = "json"; feedback = ""; }}>MCP JSON</button>
-    </div>
     {#if configuration}
-      <p class="tip">{format === "command" ? `Paste into ${windows ? "PowerShell" : "a terminal"} to register the server.` : "Add this entry to your client’s MCP configuration."}</p>
-      <textarea aria-label="MCP configuration" value={configuration} readonly rows={format === "json" ? 9 : 3}></textarea>
+      <p class="tip">
+        {#if format === "CLI"}
+          Run lite-explorer --help --json in a new terminal. This command uses the full path so it also works before PATH refreshes.
+        {:else if format === "Agent prompt"}
+          Paste into a trusted agent with shell access. It can change the root on later calls.
+        {:else if format === "Codex MCP"}
+          Paste into {windows ? "PowerShell" : "a terminal"} to register the read-only MCP server.
+        {:else}
+          Add this entry to your client’s MCP configuration.
+        {/if}
+      </p>
+      <textarea aria-label={format} value={configuration} readonly rows={format === "MCP JSON" || format === "Agent prompt" ? 9 : 3}></textarea>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if feedback}<p class="tip" role="status">{feedback}</p>{/if}
   </div>
   {#snippet footer()}
     <DialogButton onclick={() => open = false}>Done</DialogButton>
-    <DialogButton variant="primary" disabled={!configuration} onclick={copy}><CopyIcon class="size-3.5" /> Copy {format === "command" ? "command" : "JSON"}</DialogButton>
+    <DialogButton variant="primary" disabled={!configuration} onclick={copy}><CopyIcon class="size-3.5" /> Copy {format === "MCP JSON" ? "JSON" : format === "Agent prompt" ? "prompt" : "command"}</DialogButton>
   {/snippet}
 </DialogShell>
 
@@ -94,7 +97,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .formats { display: flex; gap: 4px; }
+  .formats { display: flex; flex-wrap: wrap; gap: 4px; }
   .formats button {
     padding: 4px 8px;
     border-radius: 4px;

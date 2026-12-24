@@ -125,6 +125,7 @@ pub async fn terminal_start(
     output: Channel<Response>,
 ) -> Result<String, String> {
     main_window(&window)?;
+    let executable = super::cli::agent_executable(tauri::Manager::app_handle(&window).clone());
     let sessions = sessions.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let path = path
@@ -134,6 +135,9 @@ pub async fn terminal_start(
         let path = validate_directory(&path)?;
         let mut command = CommandBuilder::new_default_prog();
         command.cwd(path);
+        if let Ok(executable) = executable {
+            command.env("LITE_EXPLORER", executable);
+        }
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
         sessions.start(command, dimensions(cols, rows), output)

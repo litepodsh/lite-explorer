@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "liteexplorer",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "identifier": "xyz.sebasgc.liteexplorer",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -176,7 +176,8 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
+        "installMode": "both",
+        "installerHooks": "installers/path.nsh",
         "installerIcon": "icons/icon.ico"
       }
     }
